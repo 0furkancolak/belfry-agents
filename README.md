@@ -16,7 +16,7 @@ cargo run --release -- --json                   # başka programlar için JSON y
 cargo run --release --features gui -- --gui     # pencereyi açar
 ```
 
-Pencere, varsayılanda kapalı olan `gui` özelliğiyle derlenir. Kurmak için `cargo install --path . --locked --features gui` kullanılabilir. Debian ve Ubuntu'da şu paketler gerekir: `libvulkan1 mesa-vulkan-drivers libxkbcommon-x11-dev libwayland-dev`.
+Pencere, varsayılanda kapalı olan `gui` özelliğiyle derlenir. Kurmak için `cargo install --path . --locked --features gui` kullanılabilir. Debian ve Ubuntu'da şu paketler gerekir: `libvulkan1 mesa-vulkan-drivers libfontconfig1-dev libxkbcommon-x11-dev libwayland-dev`.
 
 Örnek çıktı (yollar ve sayılar uydurmadır):
 
