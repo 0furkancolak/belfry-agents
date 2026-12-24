@@ -64,15 +64,23 @@ pub struct Agent {
     pub folder: Option<PathBuf>,
     pub memory_bytes: u64,
     pub cpu_percent: f32,
+    /// Without agents that run inside this one, so that a sum over agents counts every process once.
+    pub own: OwnUsage,
     pub started_at: Duration,
     pub running_time: Duration,
 }
 
-#[derive(Debug, Default, PartialEq)]
-pub struct AgentList {
-    pub agents: Vec<Agent>,
-    /// Counts every process once, even when one agent runs inside another.
-    pub total_memory_bytes: u64,
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct OwnUsage {
+    pub memory_bytes: u64,
+    pub cpu_percent: f32,
+}
+
+impl Agent {
+    /// The system reuses process IDs, so the start time has to match as well.
+    pub fn is_same_process(&self, other: &Self) -> bool {
+        (self.pid, self.started_at) == (other.pid, other.started_at)
+    }
 }
 
 pub fn identify(command: &CommandLine) -> Option<Program> {
@@ -149,37 +157,48 @@ fn tool_named(name: &OsStr) -> Option<Tool> {
     }
 }
 
-pub fn find_agents(processes: &[ProcessInfo]) -> AgentList {
+pub fn find_agents(processes: &[ProcessInfo]) -> Vec<Agent> {
     let tree = ProcessTree::new(processes);
+    let found: Vec<FoundAgent> = processes.iter().filter_map(|process| tree.find_agent(process)).collect();
+    let roots: HashSet<u32> = found.iter().map(|agent| agent.root.pid).collect();
     let mut counted = HashSet::new();
-    let agents =
-        processes.iter().filter_map(|process| describe_agent(process, &tree, &mut counted)).collect();
-    let total_memory_bytes =
-        counted.iter().filter_map(|pid| tree.by_pid.get(pid)).map(|p| p.memory_bytes).sum();
-    AgentList { agents, total_memory_bytes }
+    found.iter().map(|agent| describe_agent(agent, &tree, &roots, &mut counted)).collect()
 }
 
-fn describe_agent<'a>(
+struct FoundAgent<'a> {
+    tool: Tool,
     process: &'a ProcessInfo,
-    tree: &ProcessTree<'a>,
+    /// The outermost launcher, or the agent process itself.
+    root: &'a ProcessInfo,
+}
+
+fn describe_agent(
+    agent: &FoundAgent,
+    tree: &ProcessTree,
+    roots: &HashSet<u32>,
     counted: &mut HashSet<u32>,
-) -> Option<Agent> {
-    let tool = process.program?.tool();
-    if tree.is_launcher(process) {
-        return None;
+) -> Agent {
+    let members = tree.descendants(agent.root, |_| true);
+    let mut own_members = tree.descendants(agent.root, |child| !roots.contains(&child.pid));
+    own_members.retain(|member| counted.insert(member.pid));
+    Agent {
+        tool: agent.tool,
+        pid: agent.process.pid,
+        folder: agent.process.folder.clone(),
+        memory_bytes: memory_of(&members),
+        cpu_percent: cpu_of(&members),
+        own: OwnUsage { memory_bytes: memory_of(&own_members), cpu_percent: cpu_of(&own_members) },
+        started_at: agent.process.started_at,
+        running_time: agent.process.running_time,
     }
-    let root = tree.outermost_launcher_of(process);
-    let members = tree.with_descendants(root);
-    counted.extend(members.iter().map(|member| member.pid));
-    Some(Agent {
-        tool,
-        pid: process.pid,
-        folder: process.folder.clone(),
-        memory_bytes: members.iter().map(|member| member.memory_bytes).sum(),
-        cpu_percent: members.iter().map(|member| member.cpu_percent).sum(),
-        started_at: process.started_at,
-        running_time: process.running_time,
-    })
+}
+
+fn memory_of(processes: &[&ProcessInfo]) -> u64 {
+    processes.iter().map(|process| process.memory_bytes).sum()
+}
+
+fn cpu_of(processes: &[&ProcessInfo]) -> f32 {
+    processes.iter().map(|process| process.cpu_percent).sum()
 }
 
 struct ProcessTree<'a> {
@@ -203,6 +222,14 @@ impl<'a> ProcessTree<'a> {
         self.children.get(&pid).map_or(&[], Vec::as_slice)
     }
 
+    fn find_agent(&self, process: &'a ProcessInfo) -> Option<FoundAgent<'a>> {
+        let tool = process.program?.tool();
+        if self.is_launcher(process) {
+            return None;
+        }
+        Some(FoundAgent { tool, process, root: self.outermost_launcher_of(process) })
+    }
+
     fn is_launcher(&self, process: &ProcessInfo) -> bool {
         matches!(process.program, Some(Program::ShellWrapper(_)))
             || self.children_of(process.pid).iter().any(|child| launches(process, child))
@@ -223,13 +250,18 @@ impl<'a> ProcessTree<'a> {
         launches(parent, process).then_some(parent)
     }
 
-    fn with_descendants(&self, root: &'a ProcessInfo) -> Vec<&'a ProcessInfo> {
+    /// The process itself, its children that are wanted, their children and so on.
+    fn descendants(
+        &self,
+        root: &'a ProcessInfo,
+        is_wanted: impl Fn(&ProcessInfo) -> bool,
+    ) -> Vec<&'a ProcessInfo> {
         let mut seen = HashSet::from([root.pid]);
         let mut members = vec![root];
         let mut next = 0;
         while let Some(member) = members.get(next) {
-            let children = self.children_of(member.pid);
-            members.extend(children.iter().filter(|child| seen.insert(child.pid)));
+            let children = self.children_of(member.pid).iter();
+            members.extend(children.filter(|child| is_wanted(child) && seen.insert(child.pid)));
             next += 1;
         }
         members

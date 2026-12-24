@@ -122,3 +122,34 @@ fn keeps_argument_errors_to_one_line() {
         assert!(message.contains(arguments[0]) && message.contains("see --help"), "{message}");
     }
 }
+
+#[test]
+fn json_names_the_share_of_subagents_without_message_text() {
+    let home = Home::new();
+    let agent = FakeAgent::start("claude", &home);
+    home.write("claude/projects/-work/session.jsonl", &claude_session(&home));
+    let subagent = claude_session(&home).replace("\"id\":\"m\"", "\"id\":\"other\"");
+    home.write("claude/projects/-work/session/subagents/agent-1.jsonl", &subagent);
+    let output = home.monitor().arg("--json").output().unwrap();
+    assert!(output.status.success());
+    assert!(!text(&output.stdout).contains(SECRET_MESSAGE));
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let agents = report["agents"].as_array().unwrap();
+    let agent = agents.iter().find(|row| row["pid"] == agent.pid()).unwrap();
+    let tokens = &agent["session"]["tokens"];
+    assert_eq!((&tokens["main"]["output"], &tokens["subagents"]["output"]), (&321.into(), &321.into()));
+    assert_eq!(tokens["total"]["output"], 642);
+    assert_eq!(agent["session"]["matched_by"], "folder_guess");
+}
+
+#[test]
+fn adds_up_agents_in_one_folder() {
+    let home = Home::new();
+    let _agents = [FakeAgent::start("claude", &home), FakeAgent::start("codex", &home)];
+    home.write("codex/sessions/2026/01/02/rollout-x.jsonl", &codex_session(&home));
+    let output = text(&home.monitor().arg("--by-folder").output().unwrap().stdout);
+    let folder = home.work_folder();
+    let row = output.lines().find(|line| line.ends_with(folder.to_str().unwrap())).unwrap();
+    assert_eq!(row.split_whitespace().next(), Some("2"));
+    assert_contains_all(row, &["2.0k?", "3.0k?", "654?", "1 of 2"]);
+}

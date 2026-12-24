@@ -24,6 +24,7 @@ const BY_IMPORTANCE: [Column; Column::ALL.len()] = [
     Column::LastActivity,
     Column::Cached,
     Column::Session,
+    Column::Subagents,
 ];
 
 #[derive(Debug, PartialEq, Eq)]

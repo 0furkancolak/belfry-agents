@@ -3,6 +3,7 @@
 mod claude;
 mod codex;
 mod files;
+mod ledger;
 mod log;
 mod matching;
 mod registry;
@@ -14,13 +15,15 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::agents::{Agent, Tool};
 use files::SessionFile;
+use ledger::TokenLedger;
 use log::SessionLog;
+use matching::MatchedFile;
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 pub struct TokenTotals {
     /// Input that did not come from the cache.
     pub input: u64,
@@ -29,12 +32,29 @@ pub struct TokenTotals {
 }
 
 impl TokenTotals {
-    fn plus(self, other: Self) -> Self {
+    pub fn sum(self) -> u64 {
+        self.input.saturating_add(self.cached).saturating_add(self.output)
+    }
+
+    pub fn plus(self, other: Self) -> Self {
         Self {
             input: self.input.saturating_add(other.input),
             cached: self.cached.saturating_add(other.cached),
             output: self.output.saturating_add(other.output),
         }
+    }
+}
+
+/// Everything a session used, split by who used it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SessionTokens {
+    pub main: TokenTotals,
+    pub subagents: TokenTotals,
+}
+
+impl SessionTokens {
+    pub fn total(self) -> TokenTotals {
+        self.main.plus(self.subagents)
     }
 }
 
@@ -49,8 +69,10 @@ pub enum MatchKind {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Session {
+    /// Name of the session file. Two processes can continue the same session.
+    pub id: String,
     pub matched_by: MatchKind,
-    pub tokens: Option<TokenTotals>,
+    pub tokens: Option<SessionTokens>,
     pub last_activity: Option<SystemTime>,
 }
 
@@ -76,7 +98,7 @@ fn home_of(variable: &str, default_name: &str) -> Option<PathBuf> {
 trait SessionParser: Send {
     fn read_line(&mut self, line: &[u8]);
     fn folder(&self) -> Option<&Path>;
-    fn tokens(&self) -> Option<TokenTotals>;
+    fn ledger(&self) -> &TokenLedger;
     fn last_activity(&self) -> Option<SystemTime>;
 }
 
@@ -138,22 +160,44 @@ impl SessionStore {
         files: &[SessionFile],
         recorded: &HashMap<u32, String>,
     ) -> HashMap<u32, Session> {
-        self.forget_missing_files(tool, files);
         let folder_of = |path: &Path| self.log(tool, path).folder();
         let matches = matching::match_sessions(agents, files, recorded, folder_of);
-        matches
-            .into_iter()
-            .map(|(pid, found)| (pid, self.log(tool, &found.path).session(found.matched_by)))
-            .collect()
+        let mut in_use: HashSet<PathBuf> = files.iter().map(|file| file.path.clone()).collect();
+        let mut sessions = HashMap::new();
+        for (pid, found) in matches {
+            let subagent_files = subagent_files_of(tool, &found.path);
+            sessions.insert(pid, self.read_session(tool, &found, &subagent_files));
+            in_use.extend(subagent_files);
+        }
+        self.logs.retain(|path, log| log.tool() != tool || in_use.contains(path));
+        sessions
+    }
+
+    fn read_session(&mut self, tool: Tool, found: &MatchedFile, subagent_files: &[PathBuf]) -> Session {
+        self.log(tool, &found.path).read_to_end();
+        subagent_files.iter().for_each(|path| self.log(tool, path).read_to_end());
+        let main = self.logs.get(&found.path);
+        let subagents: Vec<&SessionLog> =
+            subagent_files.iter().filter_map(|path| self.logs.get(path)).collect();
+        let subagent_ledgers: Vec<&TokenLedger> = subagents.iter().map(|log| log.ledger()).collect();
+        Session {
+            id: found.path.file_stem().unwrap_or_default().to_string_lossy().into_owned(),
+            matched_by: found.matched_by,
+            tokens: main.and_then(|main| ledger::combine(main.ledger(), &subagent_ledgers)),
+            last_activity: main.into_iter().chain(subagents).filter_map(SessionLog::last_activity).max(),
+        }
     }
 
     fn log(&mut self, tool: Tool, path: &Path) -> &mut SessionLog {
         self.logs.entry(path.to_owned()).or_insert_with(|| SessionLog::new(tool, path.to_owned()))
     }
+}
 
-    fn forget_missing_files(&mut self, tool: Tool, files: &[SessionFile]) {
-        let present: HashSet<&Path> = files.iter().map(|file| file.path.as_path()).collect();
-        self.logs.retain(|path, log| log.tool() != tool || present.contains(path.as_path()));
+/// Codex writes its subagents as ordinary sessions that do not name their parent.
+fn subagent_files_of(tool: Tool, session_file: &Path) -> Vec<PathBuf> {
+    match tool {
+        Tool::Claude => files::claude_subagents(session_file),
+        Tool::Codex => Vec::new(),
     }
 }
 

@@ -1,6 +1,6 @@
 use super::*;
 
-const WIDTHS: [usize; Column::ALL.len()] = [6, 7, 8, 6, 7, 7, 7, 7, 13, 9, 40];
+const WIDTHS: [usize; Column::ALL.len()] = [6, 7, 8, 6, 7, 7, 7, 7, 9, 13, 9, 40];
 
 fn columns_at(available: usize) -> Vec<Column> {
     fit_columns(&WIDTHS, available).iter().map(|visible| visible.column).collect()

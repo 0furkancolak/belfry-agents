@@ -8,8 +8,7 @@ mod tests;
 use std::io;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, TryRecvError};
-use std::thread;
+use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Duration;
 
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
@@ -21,9 +20,8 @@ use ratatui::{DefaultTerminal, Frame};
 use signal_hook::consts::{SIGHUP, SIGINT, SIGQUIT, SIGTERM};
 
 use crate::cli::Options;
-use crate::monitor::{Monitor, Snapshot};
-use crate::processes::CPU_SAMPLE_TIME;
-use crate::table::{self, Cells, Column, MemoryLevel};
+use crate::monitor::{self, Monitor, Snapshot};
+use crate::table::{self, Cells, Column, MemoryLevel, Side};
 use layout::VisibleColumn;
 
 /// Upper bound for noticing a signal or a new snapshot.
@@ -34,7 +32,7 @@ const FIRST_READING: &str = "Reading processes and session files...";
 /// Restores the terminal on every way out, including errors and signals.
 pub fn run(monitor: Monitor, options: &Options) -> io::Result<()> {
     let stop_requested = watch_signals()?;
-    let snapshots = start_monitoring(monitor, options.interval);
+    let snapshots = monitor::watch(monitor, options.interval);
     let terminal = ratatui::try_init()?;
     let result = View::new(options.warn_percent).show(terminal, &snapshots, &stop_requested);
     ratatui::try_restore()?;
@@ -47,19 +45,6 @@ fn watch_signals() -> io::Result<Arc<AtomicBool>> {
         signal_hook::flag::register(signal, Arc::clone(&stop_requested))?;
     }
     Ok(stop_requested)
-}
-
-/// The first read of large session files takes a while, so it must not block the keyboard.
-/// The thread only reads, and ends with the program or when nobody receives its snapshots.
-fn start_monitoring(mut monitor: Monitor, interval: Duration) -> Receiver<Snapshot> {
-    let (sender, receiver) = mpsc::sync_channel(1);
-    thread::spawn(move || {
-        thread::sleep(CPU_SAMPLE_TIME);
-        while sender.send(monitor.snapshot()).is_ok() {
-            thread::sleep(interval);
-        }
-    });
-    receiver
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -204,7 +189,10 @@ fn agent_table(lines: &[Cells], columns: &[VisibleColumn]) -> Table<'static> {
 fn visible_row(line: &Cells, columns: &[VisibleColumn]) -> Row<'static> {
     Row::new(columns.iter().map(|visible| {
         let text = layout::shorten_start(&line[visible.index], visible.width);
-        let alignment = if visible.column.is_right_aligned() { Alignment::Right } else { Alignment::Left };
+        let alignment = match visible.column.side() {
+            Side::Left => Alignment::Left,
+            Side::Right => Alignment::Right,
+        };
         Cell::from(Text::from(text).alignment(alignment))
     }))
 }

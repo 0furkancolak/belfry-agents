@@ -15,6 +15,7 @@ pub fn claude_agent(pid: u32, folder: &str, started_at_seconds: u64) -> Agent {
         folder: Some(folder.into()),
         memory_bytes: 0,
         cpu_percent: 0.0,
+        own: Default::default(),
         started_at: Duration::from_secs(started_at_seconds),
         running_time: Duration::ZERO,
     }
@@ -45,7 +46,7 @@ fn store(home: &TempDir) -> SessionStore {
 
 fn output_tokens(store: &mut SessionStore, agent: &Agent) -> Option<u64> {
     let session = store.sessions_of(std::slice::from_ref(agent)).remove(&agent.pid)?;
-    session.tokens.map(|tokens| tokens.output)
+    session.tokens.map(|tokens| tokens.total().output)
 }
 
 #[test]
@@ -96,7 +97,7 @@ fn process_record_selects_between_sessions_in_one_folder() {
     write(&home, "sessions/1.json", r#"{"pid":1,"sessionId":"two","startedAt":1000000}"#);
     let session = store(&home).sessions_of(&[claude_agent(1, "/work", LONG_AGO)]).remove(&1).unwrap();
     assert_eq!(session.matched_by, MatchKind::Exact);
-    assert_eq!(session.tokens.unwrap().output, 7);
+    assert_eq!(session.tokens.unwrap().total().output, 7);
 }
 
 #[test]
@@ -112,7 +113,7 @@ fn finds_codex_sessions_in_dated_folders() {
     write(&home, "sessions/2026/01/02/notes.txt", content);
     let session = store(&home).sessions_of(&[codex_agent(1, "/work")]).remove(&1).unwrap();
     assert_eq!(session.matched_by, MatchKind::Folder);
-    assert_eq!(session.tokens, Some(TokenTotals { input: 3, cached: 0, output: 4 }));
+    assert_eq!(session.tokens.unwrap().total(), TokenTotals { input: 3, cached: 0, output: 4 });
 }
 
 #[test]
@@ -127,4 +128,34 @@ fn matched_file_with_only_unknown_lines_has_unknown_values() {
 fn unknown_homes_give_no_sessions() {
     let mut store = SessionStore::new(SessionHomes::default());
     assert!(store.sessions_of(&[claude_agent(1, "/work", LONG_AGO), codex_agent(2, "/work")]).is_empty());
+}
+
+#[test]
+fn adds_subagent_files_and_names_their_share() {
+    let home = tempfile::tempdir().unwrap();
+    write(&home, "projects/-work/s.jsonl", &claude_reply("a", 5));
+    write(&home, "projects/-work/s/subagents/agent-1.jsonl", &(claude_reply("a", 5) + &claude_reply("b", 7)));
+    write(&home, "projects/-work/s/subagents/deeper/agent-2.jsonl", &claude_reply("c", 100));
+    write(&home, "projects/-work/s/subagents/agent-1.meta.json", "{}");
+    write(&home, "projects/-work/other/subagents/agent-3.jsonl", &claude_reply("d", 1000));
+    let agent = claude_agent(1, "/work", LONG_AGO);
+    let mut store = store(&home);
+    let tokens = |store: &mut SessionStore| {
+        store.sessions_of(std::slice::from_ref(&agent)).remove(&1).unwrap().tokens.unwrap()
+    };
+    assert_eq!((tokens(&mut store).main.output, tokens(&mut store).subagents.output), (5, 107));
+
+    fs::remove_file(home.path().join("projects/-work/s/subagents/deeper/agent-2.jsonl")).unwrap();
+    assert_eq!(tokens(&mut store).subagents.output, 7);
+    assert_eq!(store.logs.len(), 2);
+}
+
+#[test]
+fn separates_subagent_lines_inside_the_main_file() {
+    let home = tempfile::tempdir().unwrap();
+    let marked = claude_reply("b", 7).replace("\"cwd\"", "\"isSidechain\":true,\"cwd\"");
+    write(&home, "projects/-work/s.jsonl", &(claude_reply("a", 5) + &marked));
+    let session = store(&home).sessions_of(&[claude_agent(1, "/work", LONG_AGO)]).remove(&1).unwrap();
+    let tokens = session.tokens.unwrap();
+    assert_eq!((tokens.main.output, tokens.subagents.output), (5, 7));
 }

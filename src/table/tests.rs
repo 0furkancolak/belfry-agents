@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use super::*;
-use crate::agents::Agent;
-use crate::sessions::Session;
+use crate::agents::{Agent, OwnUsage};
+use crate::sessions::{Session, SessionTokens};
 
 const MEBIBYTE: u64 = 1024 * 1024;
 
@@ -14,12 +14,17 @@ pub fn snapshot() -> Snapshot {
         folder: Some("/work/app".into()),
         memory_bytes: 400 * MEBIBYTE,
         cpu_percent: 12.34,
+        own: OwnUsage { memory_bytes: 400 * MEBIBYTE, cpu_percent: 12.34 },
         started_at: Duration::from_secs(9_000),
         running_time: Duration::from_secs(1_000),
     };
     let session = Session {
+        id: "session-one".to_owned(),
         matched_by: MatchKind::Exact,
-        tokens: Some(TokenTotals { input: 1_200, cached: 3_400_000, output: 56 }),
+        tokens: Some(SessionTokens {
+            main: TokenTotals { input: 1_000, cached: 3_000_000, output: 50 },
+            subagents: TokenTotals { input: 200, cached: 400_000, output: 6 },
+        }),
         last_activity: Some(taken_at - Duration::from_secs(30)),
     };
     let unmatched = Agent { tool: Tool::Codex, pid: 43, folder: None, ..agent.clone() };
@@ -47,6 +52,7 @@ fn writes_known_values() {
         "1.2k",
         "3.4M",
         "56",
+        "400.2k",
         "30s ago",
         "exact",
         "/work/app",
@@ -56,8 +62,10 @@ fn writes_known_values() {
 
 #[test]
 fn writes_unknown_instead_of_zero() {
-    let expected =
-        ["codex", "43", "400 MiB", "12.3%", "16m 40s", UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN];
+    let expected = [
+        "codex", "43", "400 MiB", "12.3%", "16m 40s", UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN,
+        UNKNOWN,
+    ];
     assert_eq!(cells_of_row(1), expected);
 }
 

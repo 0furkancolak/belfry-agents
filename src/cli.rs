@@ -7,6 +7,8 @@ use std::ffi::OsString;
 use std::ops::RangeInclusive;
 use std::time::Duration;
 
+use crate::plain::Report;
+
 pub const USAGE_ERROR: u8 = 2;
 
 pub const USAGE: &str = "\
@@ -16,7 +18,10 @@ Shows running Claude Code and Codex processes. Read only.
 
 Options:
   --once                  Print the table once and exit
-  --interval <SECONDS>    Refresh interval of the live view, 1 to 3600 (default 2)
+  --by-folder             Print one line per folder once and exit
+  --json                  Print agents and folder sums as JSON once and exit
+  --gui                   Open a window (needs a build with the gui feature)
+  --interval <SECONDS>    Refresh interval of live view and window, 1 to 3600 (default 2)
   --warn-percent <N>      Warn when agents use N% of physical memory, 1 to 100 (default 50)
   -h, --help              Show this help
   -V, --version           Show the version
@@ -41,7 +46,8 @@ pub enum Command {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     Live,
-    Once,
+    Once(Report),
+    Window,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -60,6 +66,7 @@ impl Default for Options {
 pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Command, String> {
     let mut arguments = arguments.into_iter();
     let mut options = Options::default();
+    let mut modes = Vec::new();
     while let Some(argument) = arguments.next() {
         let argument = argument.to_string_lossy();
         let (name, attached_value) = split_value(&argument);
@@ -69,16 +76,35 @@ pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Command, S
                 options.interval = Duration::from_secs(number_in(INTERVAL_SECONDS, name, value())?);
             }
             "--warn-percent" => options.warn_percent = number_in(WARN_PERCENT, name, value())?,
-            "-h" | "--help" | "-V" | "--version" | "--once" if attached_value.is_some() => {
+            "-h" | "--help" | "-V" | "--version" | "--once" | "--by-folder" | "--json" | "--gui"
+                if attached_value.is_some() =>
+            {
                 return Err(format!("{name} takes no value"));
             }
             "-h" | "--help" => return Ok(Command::Help),
             "-V" | "--version" => return Ok(Command::Version),
-            "--once" => options.mode = Mode::Once,
+            "--once" => modes.push(Mode::Once(Report::Agents)),
+            "--by-folder" => modes.push(Mode::Once(Report::Folders)),
+            "--json" => modes.push(Mode::Once(Report::Json)),
+            "--gui" => modes.push(Mode::Window),
             _ => return Err(format!("unknown argument {argument:?}")),
         }
     }
+    options.mode = choose_mode(modes)?;
     Ok(Command::Watch(options))
+}
+
+/// `--once` only says how often, so it goes together with the other printed reports.
+fn choose_mode(mut modes: Vec<Mode>) -> Result<Mode, String> {
+    modes.dedup();
+    if modes.iter().any(|mode| matches!(mode, Mode::Once(Report::Folders | Report::Json))) {
+        modes.retain(|mode| *mode != Mode::Once(Report::Agents));
+    }
+    match modes[..] {
+        [] => Ok(Mode::Live),
+        [mode] => Ok(mode),
+        _ => Err("--once, --by-folder, --json and --gui ask for different outputs".to_owned()),
+    }
 }
 
 /// Splits `--name=value`. Without a value the next argument may hold it.

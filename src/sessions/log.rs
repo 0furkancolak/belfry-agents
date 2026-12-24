@@ -3,11 +3,13 @@
 use std::io;
 use std::ops::ControlFlow;
 use std::path::PathBuf;
+use std::time::SystemTime;
 
+use super::SessionParser;
 use super::claude::ClaudeParser;
 use super::codex::CodexParser;
+use super::ledger::TokenLedger;
 use super::tail::{Tail, open_regular};
-use super::{MatchKind, Session, SessionParser};
 use crate::agents::Tool;
 
 pub struct SessionLog {
@@ -40,9 +42,16 @@ impl SessionLog {
         self.parser.folder().map(Into::into)
     }
 
-    pub fn session(&mut self, matched_by: MatchKind) -> Session {
+    pub fn read_to_end(&mut self) {
         self.read_ignoring_errors(ReadUntil::EndOfFile);
-        Session { matched_by, tokens: self.parser.tokens(), last_activity: self.parser.last_activity() }
+    }
+
+    pub fn ledger(&self) -> &TokenLedger {
+        self.parser.ledger()
+    }
+
+    pub fn last_activity(&self) -> Option<SystemTime> {
+        self.parser.last_activity()
     }
 
     /// The file may vanish or be unreadable at any time. Then the values known so far remain.

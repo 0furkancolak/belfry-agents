@@ -18,6 +18,13 @@ pub const NO_AGENTS: &str = "No running Claude Code or Codex process found.";
 /// Follows every value from a session that was only matched by its folder.
 pub const GUESS_MARK: char = '?';
 
+/// Where the text of a column is aligned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    Left,
+    Right,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Column {
     Agent,
@@ -28,6 +35,7 @@ pub enum Column {
     Input,
     Cached,
     Output,
+    Subagents,
     LastActivity,
     Session,
     Folder,
@@ -35,7 +43,7 @@ pub enum Column {
 
 impl Column {
     /// The folder comes last because its length varies most.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Agent,
         Self::Pid,
         Self::Memory,
@@ -44,6 +52,7 @@ impl Column {
         Self::Input,
         Self::Cached,
         Self::Output,
+        Self::Subagents,
         Self::LastActivity,
         Self::Session,
         Self::Folder,
@@ -59,14 +68,18 @@ impl Column {
             Self::Input => "INPUT",
             Self::Cached => "CACHED",
             Self::Output => "OUTPUT",
+            Self::Subagents => "SUBAGENTS",
             Self::LastActivity => "LAST ACTIVITY",
             Self::Session => "SESSION",
             Self::Folder => "FOLDER",
         }
     }
 
-    pub fn is_right_aligned(self) -> bool {
-        !matches!(self, Self::Agent | Self::Session | Self::Folder)
+    pub fn side(self) -> Side {
+        match self {
+            Self::Agent | Self::Session | Self::Folder => Side::Left,
+            _ => Side::Right,
+        }
     }
 }
 
@@ -100,6 +113,9 @@ fn cell(column: Column, row: &Row, context: &TextContext) -> String {
         Column::Input => token_cell(row, |tokens| tokens.input),
         Column::Cached => token_cell(row, |tokens| tokens.cached),
         Column::Output => token_cell(row, |tokens| tokens.output),
+        Column::Subagents => {
+            session_value(row, row.subagent_tokens().map(|tokens| format::token_count(tokens.sum())))
+        }
         Column::LastActivity => {
             let time = row.session.as_ref().and_then(|session| session.last_activity);
             session_value(row, time.map(|time| format::time_ago(time, context.now)))
@@ -113,28 +129,24 @@ fn cell(column: Column, row: &Row, context: &TextContext) -> String {
 
 fn token_cell(row: &Row, part: impl Fn(TokenTotals) -> u64) -> String {
     let tokens = row.session.as_ref().and_then(|session| session.tokens);
-    session_value(row, tokens.map(|tokens| format::token_count(part(tokens))))
+    session_value(row, tokens.map(|tokens| format::token_count(part(tokens.total()))))
 }
 
 /// The `SESSION` column can be hidden, so the value itself says when it is a guess.
 fn session_value(row: &Row, text: Option<String>) -> String {
-    let marked = text.map(|text| if is_guessed(row) { format!("{text}{GUESS_MARK}") } else { text });
+    let marked = text.map(|text| if row.is_guessed() { format!("{text}{GUESS_MARK}") } else { text });
     or_unknown(marked)
 }
 
-fn is_guessed(row: &Row) -> bool {
-    row.session.as_ref().is_some_and(|session| session.matched_by == MatchKind::Folder)
-}
-
 pub fn has_guessed_session(snapshot: &Snapshot) -> bool {
-    snapshot.rows.iter().any(is_guessed)
+    snapshot.rows.iter().any(Row::is_guessed)
 }
 
-fn or_unknown(text: Option<String>) -> String {
+pub fn or_unknown(text: Option<String>) -> String {
     text.unwrap_or_else(|| UNKNOWN.to_owned())
 }
 
-fn tool_name(tool: Tool) -> &'static str {
+pub fn tool_name(tool: Tool) -> &'static str {
     match tool {
         Tool::Claude => "claude",
         Tool::Codex => "codex",

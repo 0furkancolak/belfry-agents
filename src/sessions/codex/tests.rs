@@ -21,20 +21,20 @@ fn parse(lines: &[&str]) -> CodexParser {
 #[test]
 fn takes_the_latest_running_total() {
     let parser = parse(&[META, &count(100, 60, 5), &count(300, 200, 9)]);
-    assert_eq!(parser.tokens(), Some(TokenTotals { input: 100, cached: 200, output: 9 }));
+    assert_eq!(parser.ledger().total(), Some(TokenTotals { input: 100, cached: 200, output: 9 }));
     assert_eq!(parser.folder(), Some(Path::new("/work/app")));
     assert_eq!(parser.last_activity(), humantime::parse_rfc3339("2026-01-02T03:05:00Z").ok());
 }
 
 #[test]
 fn tokens_are_unknown_until_the_first_count() {
-    assert_eq!(parse(&[META, EMPTY_COUNT]).tokens(), None);
+    assert_eq!(parse(&[META, EMPTY_COUNT]).ledger().total(), None);
 }
 
 #[test]
 fn later_empty_count_keeps_the_known_total() {
     let parser = parse(&[&count(10, 0, 5), EMPTY_COUNT]);
-    assert_eq!(parser.tokens(), Some(TokenTotals { input: 10, cached: 0, output: 5 }));
+    assert_eq!(parser.ledger().total(), Some(TokenTotals { input: 10, cached: 0, output: 5 }));
 }
 
 #[test]
@@ -53,6 +53,6 @@ fn skips_unknown_and_broken_lines() {
         r#"{"type":"session_meta","payload":"changed"}"#,
         r#"{"type":"response_item"}"#,
     ]);
-    assert_eq!(parser.tokens(), None);
+    assert_eq!(parser.ledger().total(), None);
     assert_eq!(parser.folder(), None);
 }

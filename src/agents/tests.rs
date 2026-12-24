@@ -28,6 +28,11 @@ const CLAUDE_SCRIPT: Option<Program> = Some(Program::JavaScript(Tool::Claude));
 const CODEX: Option<Program> = Some(Program::Native(Tool::Codex));
 const CODEX_SCRIPT: Option<Program> = Some(Program::JavaScript(Tool::Codex));
 
+/// Counts every process once.
+fn own_memory(agents: &[Agent]) -> u64 {
+    agents.iter().map(|agent| agent.own.memory_bytes).sum()
+}
+
 #[test]
 fn identifies_native_programs() {
     assert_eq!(identify_words("/opt/bin/claude", "claude --resume"), CLAUDE);
@@ -72,41 +77,43 @@ fn sums_all_descendants_and_leaves_out_unrelated_processes() {
         process(20, 1, None),
     ];
     let list = find_agents(&processes);
-    assert_eq!(list.agents.len(), 1);
-    assert_eq!(list.agents[0].memory_bytes, 30 * MEGABYTE);
-    assert_eq!(list.agents[0].cpu_percent, 15.0);
-    assert_eq!(list.total_memory_bytes, 30 * MEGABYTE);
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].memory_bytes, 30 * MEGABYTE);
+    assert_eq!(list[0].cpu_percent, 15.0);
+    assert_eq!(own_memory(&list), 30 * MEGABYTE);
 }
 
 #[test]
 fn nested_agent_has_its_own_row_but_is_counted_once_in_the_total() {
     let processes = [process(10, 1, CLAUDE), process(11, 10, None), process(12, 11, CODEX)];
     let list = find_agents(&processes);
-    let memory_of = |pid| list.agents.iter().find(|agent| agent.pid == pid).unwrap().memory_bytes;
+    let memory_of = |pid| list.iter().find(|agent| agent.pid == pid).unwrap().memory_bytes;
     assert_eq!(memory_of(10), 30 * MEGABYTE);
     assert_eq!(memory_of(12), 10 * MEGABYTE);
-    assert_eq!(list.total_memory_bytes, 30 * MEGABYTE);
+    let own_memory_of = |pid| list.iter().find(|agent| agent.pid == pid).unwrap().own.memory_bytes;
+    assert_eq!((own_memory_of(10), own_memory_of(12)), (20 * MEGABYTE, 10 * MEGABYTE));
+    assert_eq!(own_memory(&list), 30 * MEGABYTE);
 }
 
 #[test]
 fn launcher_and_native_program_share_one_row() {
     let processes = [process(10, 1, CODEX_SCRIPT), process(11, 10, CODEX), process(12, 11, None)];
     let list = find_agents(&processes);
-    assert_eq!(list.agents.len(), 1);
-    assert_eq!(list.agents[0].pid, 11);
-    assert_eq!(list.agents[0].memory_bytes, 30 * MEGABYTE);
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].pid, 11);
+    assert_eq!(list[0].memory_bytes, 30 * MEGABYTE);
 }
 
 #[test]
 fn script_without_native_child_is_the_agent() {
     let list = find_agents(&[process(10, 1, CODEX_SCRIPT), process(11, 10, None)]);
-    assert_eq!(list.agents[0].pid, 10);
+    assert_eq!(list[0].pid, 10);
 }
 
 #[test]
 fn survives_a_cycle_in_the_parent_links() {
     let list = find_agents(&[process(10, 11, CLAUDE), process(11, 10, None)]);
-    assert_eq!(list.total_memory_bytes, 20 * MEGABYTE);
+    assert_eq!(own_memory(&list), 20 * MEGABYTE);
 }
 
 #[test]
@@ -128,9 +135,9 @@ fn ignores_helpers_that_reuse_the_agent_executable() {
 #[test]
 fn shell_wrapper_and_script_share_one_row() {
     let list = find_agents(&[process(10, 1, CLAUDE_WRAPPER), process(11, 10, CLAUDE_SCRIPT)]);
-    assert_eq!(list.agents.len(), 1);
-    assert_eq!(list.agents[0].pid, 11);
-    assert_eq!(list.agents[0].memory_bytes, 20 * MEGABYTE);
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].pid, 11);
+    assert_eq!(list[0].memory_bytes, 20 * MEGABYTE);
 }
 
 #[test]
@@ -138,12 +145,12 @@ fn chain_of_launchers_shares_one_row() {
     let wrapper = Some(Program::ShellWrapper(Tool::Codex));
     let processes = [process(10, 1, wrapper), process(11, 10, CODEX_SCRIPT), process(12, 11, CODEX)];
     let list = find_agents(&processes);
-    assert_eq!(list.agents.len(), 1);
-    assert_eq!(list.agents[0].pid, 12);
-    assert_eq!(list.agents[0].memory_bytes, 30 * MEGABYTE);
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].pid, 12);
+    assert_eq!(list[0].memory_bytes, 30 * MEGABYTE);
 }
 
 #[test]
 fn shell_wrapper_alone_is_not_an_agent() {
-    assert!(find_agents(&[process(10, 1, CLAUDE_WRAPPER)]).agents.is_empty());
+    assert!(find_agents(&[process(10, 1, CLAUDE_WRAPPER)]).is_empty());
 }

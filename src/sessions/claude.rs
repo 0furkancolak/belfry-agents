@@ -3,20 +3,20 @@
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use serde::Deserialize;
 
+use super::ledger::{Author, TokenLedger};
 use super::{LineHeader, SessionParser, TokenTotals};
 
 #[derive(Default)]
 pub struct ClaudeParser {
     folder: Option<PathBuf>,
     last_activity: Option<SystemTime>,
-    /// One reply is written as several lines that repeat its usage, so it is kept per message.
-    usage_by_message: HashMap<String, TokenTotals>,
+    /// One reply is written as several lines that repeat its usage.
+    ledger: TokenLedger,
 }
 
 #[derive(Deserialize)]
@@ -26,6 +26,9 @@ struct FolderLine {
 
 #[derive(Deserialize)]
 struct ReplyLine {
+    /// Older versions write subagents into the main file and mark their lines.
+    #[serde(rename = "isSidechain")]
+    is_sidechain: Option<bool>,
     message: Reply,
 }
 
@@ -61,9 +64,10 @@ impl SessionParser for ClaudeParser {
             self.folder = serde_json::from_slice::<FolderLine>(line).ok().map(|line| line.cwd);
         }
         if header.kind == "assistant"
-            && let Ok(ReplyLine { message }) = serde_json::from_slice(line)
+            && let Ok(ReplyLine { is_sidechain, message }) = serde_json::from_slice(line)
         {
-            self.usage_by_message.insert(message.id, message.usage.into());
+            let author = if is_sidechain == Some(true) { Author::Subagent } else { Author::Main };
+            self.ledger.record(message.id, author, message.usage.into());
         }
     }
 
@@ -71,8 +75,8 @@ impl SessionParser for ClaudeParser {
         self.folder.as_deref()
     }
 
-    fn tokens(&self) -> Option<TokenTotals> {
-        self.usage_by_message.values().copied().reduce(TokenTotals::plus)
+    fn ledger(&self) -> &TokenLedger {
+        &self.ledger
     }
 
     fn last_activity(&self) -> Option<SystemTime> {

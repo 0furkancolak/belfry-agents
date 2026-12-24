@@ -1,6 +1,9 @@
 mod agents;
 mod cli;
+mod folder_table;
 mod format;
+mod groups;
+mod json;
 mod monitor;
 mod plain;
 mod processes;
@@ -8,11 +11,12 @@ mod sessions;
 mod table;
 mod tui;
 
-use std::io::IsTerminal;
+use std::io::{self, IsTerminal};
 use std::process::ExitCode;
 
 use cli::{Command, Mode, Options};
 use monitor::Monitor;
+use plain::Report;
 use sessions::SessionHomes;
 
 fn main() -> ExitCode {
@@ -32,7 +36,7 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(command: Command) -> std::io::Result<()> {
+fn run(command: Command) -> io::Result<()> {
     match command {
         Command::Help => plain::print(cli::USAGE),
         Command::Version => plain::print(concat!("belfry-agents ", env!("CARGO_PKG_VERSION"))),
@@ -40,11 +44,21 @@ fn run(command: Command) -> std::io::Result<()> {
     }
 }
 
-fn watch(options: &Options) -> std::io::Result<()> {
-    let monitor = Monitor::new(SessionHomes::from_environment())?;
-    if options.mode == Mode::Once || !std::io::stdout().is_terminal() {
-        plain::print_once(monitor, options.warn_percent)
-    } else {
-        tui::run(monitor, options)
+fn watch(options: &Options) -> io::Result<()> {
+    match options.mode {
+        Mode::Once(report) => plain::print_once(new_monitor()?, report, options.warn_percent),
+        Mode::Window => open_window(options),
+        Mode::Live if io::stdout().is_terminal() => tui::run(new_monitor()?, options),
+        Mode::Live => plain::print_once(new_monitor()?, Report::Agents, options.warn_percent),
     }
+}
+
+fn new_monitor() -> io::Result<Monitor> {
+    Monitor::new(SessionHomes::from_environment())
+}
+
+fn open_window(_options: &Options) -> io::Result<()> {
+    Err(io::Error::other(
+        "this build has no window, install it with: cargo install --path . --locked --features gui",
+    ))
 }

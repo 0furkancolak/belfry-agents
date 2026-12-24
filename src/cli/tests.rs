@@ -11,7 +11,8 @@ fn defaults_to_the_live_view() {
 
 #[test]
 fn reads_every_option() {
-    let expected = Options { mode: Mode::Once, interval: Duration::from_secs(5), warn_percent: 80 };
+    let expected =
+        Options { mode: Mode::Once(Report::Agents), interval: Duration::from_secs(5), warn_percent: 80 };
     assert_eq!(parse_words("--once --interval 5 --warn-percent 80"), Ok(Command::Watch(expected)));
 }
 
@@ -50,5 +51,27 @@ fn rejects_bad_values_after_an_equals_sign() {
         ["--interval=", "--interval=0", "--interval= 3", "--interval=3=4", "--once=yes", "--help=me", "=3"]
     {
         assert!(parse_words(line).is_err(), "{line} should be rejected");
+    }
+}
+
+fn mode_of(line: &str) -> Result<Mode, String> {
+    match parse_words(line)? {
+        Command::Watch(options) => Ok(options.mode),
+        other => panic!("unexpected {other:?}"),
+    }
+}
+
+#[test]
+fn chooses_the_output() {
+    assert_eq!(mode_of("--json"), Ok(Mode::Once(Report::Json)));
+    assert_eq!(mode_of("--by-folder --once"), Ok(Mode::Once(Report::Folders)));
+    assert_eq!(mode_of("--once --json --once"), Ok(Mode::Once(Report::Json)));
+    assert_eq!(mode_of("--gui"), Ok(Mode::Window));
+}
+
+#[test]
+fn rejects_contradicting_outputs() {
+    for line in ["--gui --json", "--gui --once", "--json --by-folder", "--json=x", "--gui=1"] {
+        assert!(mode_of(line).is_err(), "{line} should be rejected");
     }
 }

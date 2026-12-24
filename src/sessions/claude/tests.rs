@@ -15,7 +15,7 @@ const SECOND_REPLY: &str = r#"{"type":"assistant","timestamp":"2026-01-02T03:05:
 #[test]
 fn adds_up_replies() {
     let parser = parse(&[FIRST_REPLY, SECOND_REPLY]);
-    assert_eq!(parser.tokens(), Some(TokenTotals { input: 111, cached: 1000, output: 7 }));
+    assert_eq!(parser.ledger().total(), Some(TokenTotals { input: 111, cached: 1000, output: 7 }));
     assert_eq!(parser.folder(), Some(Path::new("/work/app")));
 }
 
@@ -23,7 +23,7 @@ fn adds_up_replies() {
 fn counts_a_repeated_reply_once_with_its_latest_usage() {
     let updated = FIRST_REPLY.replace("\"output_tokens\":5", "\"output_tokens\":50");
     let parser = parse(&[FIRST_REPLY, FIRST_REPLY, &updated]);
-    assert_eq!(parser.tokens(), Some(TokenTotals { input: 110, cached: 1000, output: 50 }));
+    assert_eq!(parser.ledger().total(), Some(TokenTotals { input: 110, cached: 1000, output: 50 }));
 }
 
 #[test]
@@ -44,7 +44,7 @@ fn skips_unknown_and_broken_lines() {
         r#"{"type":"user","message":{"id":"m1","usage":{"input_tokens":1,"output_tokens":1}}}"#,
         r#"{"type":"from-the-future","timestamp":"yesterday","cwd":7}"#,
     ]);
-    assert_eq!(parser.tokens(), None);
+    assert_eq!(parser.ledger().total(), None);
     assert_eq!(parser.folder(), None);
     assert_eq!(parser.last_activity(), None);
 }
@@ -58,5 +58,5 @@ fn huge_numbers_do_not_overflow() {
         )
     };
     let parser = parse(&[&huge("a"), &huge("b")]);
-    assert_eq!(parser.tokens(), Some(TokenTotals { input: u64::MAX, cached: 0, output: u64::MAX }));
+    assert_eq!(parser.ledger().total(), Some(TokenTotals { input: u64::MAX, cached: 0, output: u64::MAX }));
 }

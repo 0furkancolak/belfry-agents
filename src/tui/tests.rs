@@ -7,7 +7,7 @@ use super::*;
 use crate::sessions::MatchKind;
 use crate::table::tests::snapshot;
 
-const WIDTH: u16 = 120;
+const WIDTH: u16 = 130;
 
 fn screen_of(view: &mut View) -> Vec<String> {
     screen_with_width(view, WIDTH)
@@ -96,7 +96,7 @@ fn eighty_columns_show_whole_values_and_say_what_is_hidden() {
     }
     let folder = words(&screen[2]).pop().unwrap();
     assert!(folder.starts_with('\u{2026}') && folder.ends_with("/project"));
-    assert!(screen[5].contains("2 columns hidden"));
+    assert!(screen[5].contains("3 columns hidden"));
 }
 
 #[test]
