@@ -111,3 +111,14 @@ fn explains_wrong_arguments() {
     assert!(text(&output.stderr).contains("--interval needs a whole number from 1 to 3600"));
     assert!(output.stdout.is_empty());
 }
+
+#[test]
+fn keeps_argument_errors_to_one_line() {
+    for arguments in [["--colour", "--once"], ["--interval", "soon"]] {
+        let output = Home::new().monitor().args(arguments).output().unwrap();
+        assert_eq!(output.status.code(), Some(2));
+        let message = text(&output.stderr);
+        assert_eq!(message.lines().count(), 1, "{message}");
+        assert!(message.contains(arguments[0]) && message.contains("see --help"), "{message}");
+    }
+}

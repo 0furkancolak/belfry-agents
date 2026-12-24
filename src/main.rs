@@ -19,7 +19,7 @@ fn main() -> ExitCode {
     let command = match cli::parse(std::env::args_os().skip(1)) {
         Ok(command) => command,
         Err(message) => {
-            eprintln!("belfry-agents: {message}\n\n{}", cli::USAGE);
+            eprintln!("belfry-agents: {message}, see --help");
             return ExitCode::from(cli::USAGE_ERROR);
         }
     };

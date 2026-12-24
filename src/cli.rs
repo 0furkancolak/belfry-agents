@@ -61,21 +61,32 @@ pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Command, S
     let mut arguments = arguments.into_iter();
     let mut options = Options::default();
     while let Some(argument) = arguments.next() {
-        match argument.to_string_lossy().as_ref() {
+        let argument = argument.to_string_lossy();
+        let (name, attached_value) = split_value(&argument);
+        let mut value = || attached_value.map(OsString::from).or_else(|| arguments.next());
+        match name {
+            "--interval" => {
+                options.interval = Duration::from_secs(number_in(INTERVAL_SECONDS, name, value())?);
+            }
+            "--warn-percent" => options.warn_percent = number_in(WARN_PERCENT, name, value())?,
+            "-h" | "--help" | "-V" | "--version" | "--once" if attached_value.is_some() => {
+                return Err(format!("{name} takes no value"));
+            }
             "-h" | "--help" => return Ok(Command::Help),
             "-V" | "--version" => return Ok(Command::Version),
             "--once" => options.mode = Mode::Once,
-            name @ "--interval" => {
-                let seconds = number_in(INTERVAL_SECONDS, name, arguments.next())?;
-                options.interval = Duration::from_secs(seconds);
-            }
-            name @ "--warn-percent" => {
-                options.warn_percent = number_in(WARN_PERCENT, name, arguments.next())?;
-            }
-            unknown => return Err(format!("unknown argument {unknown:?}")),
+            _ => return Err(format!("unknown argument {argument:?}")),
         }
     }
     Ok(Command::Watch(options))
+}
+
+/// Splits `--name=value`. Without a value the next argument may hold it.
+fn split_value(argument: &str) -> (&str, Option<&str>) {
+    match argument.split_once('=') {
+        Some((name, value)) if name.starts_with("--") => (name, Some(value)),
+        _ => (argument, None),
+    }
 }
 
 fn number_in(range: RangeInclusive<u64>, name: &str, value: Option<OsString>) -> Result<u64, String> {

@@ -37,3 +37,18 @@ fn rejects_bad_input() {
         assert!(parse_words(line).is_err(), "{line} should be rejected");
     }
 }
+
+#[test]
+fn accepts_values_after_an_equals_sign() {
+    let expected = Options { interval: Duration::from_secs(3), warn_percent: 80, ..Options::default() };
+    assert_eq!(parse_words("--interval=3 --warn-percent=80"), Ok(Command::Watch(expected)));
+}
+
+#[test]
+fn rejects_bad_values_after_an_equals_sign() {
+    for line in
+        ["--interval=", "--interval=0", "--interval= 3", "--interval=3=4", "--once=yes", "--help=me", "=3"]
+    {
+        assert!(parse_words(line).is_err(), "{line} should be rejected");
+    }
+}

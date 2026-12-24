@@ -28,6 +28,8 @@ Total 1.0 GiB of 16.0 GiB (6.5%)
 | `--interval <SANİYE>` | Canlı ekranın yenilenme aralığı, 1 ile 3600 arası. Varsayılan 2. |
 | `--warn-percent <N>` | Toplam bellek fiziksel belleğin yüzde N'ine ulaşınca uyarır, 1 ile 100 arası. Varsayılan 50. |
 
+Değerler `--interval=3` biçiminde de yazılabilir.
+
 Canlı ekranda yukarı ve aşağı oklarla veya `k` ve `j` ile satır seçilir. Sıralama değişse de seçim aynı süreçte kalır, süreç biterse yakındaki satıra geçer. `q`, `Esc` veya `Ctrl+C` ile çıkılır. Dar terminalde sığmayan sütunlar gizlenir ve kaç sütunun gizlendiği alt satırda yazar; sayılar yarım gösterilmez. Uzun klasör adları `…` ile kısaltılır.
 
 ## Nasıl çalışır
