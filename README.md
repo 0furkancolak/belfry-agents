@@ -16,7 +16,7 @@ cargo run --release -- --once    # tabloyu bir kez yazar
 ```text
 AGENT   PID   MEMORY    CPU  RUNNING    INPUT   CACHED   OUTPUT  LAST ACTIVITY  SESSION    FOLDER
 claude  372  612 MiB  12.3%   2h 05m   102.1k     1.2M    57.6k         4s ago  exact      ~/projeler/site
-codex   981  148 MiB   0.4%  16m 40s     2.0k     3.0k      654     1m 10s ago  by folder  ~/projeler/api
+codex   981  148 MiB   0.4%  16m 40s    2.0k?    3.0k?     654?    1m 10s ago?  by folder  ~/projeler/api
 claude  990  301 MiB   0.0%   3d 04h  unknown  unknown  unknown        unknown  unknown    ~/projeler/api
 
 Total 1.0 GiB of 16.0 GiB (6.5%)
@@ -28,7 +28,7 @@ Total 1.0 GiB of 16.0 GiB (6.5%)
 | `--interval <SANİYE>` | Canlı ekranın yenilenme aralığı, 1 ile 3600 arası. Varsayılan 2. |
 | `--warn-percent <N>` | Toplam bellek fiziksel belleğin yüzde N'ine ulaşınca uyarır, 1 ile 100 arası. Varsayılan 50. |
 
-Canlı ekranda yukarı ve aşağı oklarla satır seçilir. `q`, `Esc` veya `Ctrl+C` ile çıkılır. Dar terminalde sığmayan sütunlar gizlenir ve kaç sütunun gizlendiği alt satırda yazar; sayılar yarım gösterilmez. Uzun klasör adları `…` ile kısaltılır.
+Canlı ekranda yukarı ve aşağı oklarla veya `k` ve `j` ile satır seçilir. Sıralama değişse de seçim aynı süreçte kalır, süreç biterse yakındaki satıra geçer. `q`, `Esc` veya `Ctrl+C` ile çıkılır. Dar terminalde sığmayan sütunlar gizlenir ve kaç sütunun gizlendiği alt satırda yazar; sayılar yarım gösterilmez. Uzun klasör adları `…` ile kısaltılır.
 
 ## Nasıl çalışır
 
@@ -44,7 +44,7 @@ Dosyalar artımlı okunur: her yenilemede yalnızca eklenen satırlara bakılır
 
 **Süreç ile oturumun eşleşmesi.** `SESSION` sütunu eşleşmenin ne kadar kesin olduğunu gösterir:
 - `exact`: Claude Code'un kendi süreç kaydı (`~/.claude/sessions/<pid>.json`) oturumu adıyla belirtiyor.
-- `by folder`: Kayıt yok. Klasörde tek süreç var ve süreç başladıktan sonra değişen tek oturum dosyası bu.
+- `by folder`: Kayıt yok. Klasörde tek süreç var ve süreç başladıktan sonra değişen tek oturum dosyası bu. Bu bir tahmindir; dar ekranda `SESSION` sütunu gizlense de belli olsun diye değerlerin sonuna `?` konur.
 - `unknown`: Eşleşme bulunamadı veya birden fazla aday var. Tahmin yapılmaz, token ve son hareket de `unknown` olur.
 
 ## Sınırlar

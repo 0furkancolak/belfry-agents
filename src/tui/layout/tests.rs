@@ -38,3 +38,10 @@ fn marks_shortened_text() {
     assert_eq!(shorten_end("Total 1.8 GiB", 8), "Total \u{2026}");
     assert_eq!(shorten_end("Total", 1), "\u{2026}");
 }
+
+#[test]
+fn counts_screen_cells_instead_of_characters() {
+    assert_eq!(shorten_start("/\u{65e5}\u{672c}", 5), "/\u{65e5}\u{672c}");
+    assert_eq!(shorten_start("/\u{65e5}\u{672c}", 4), "\u{2026}\u{672c}");
+    assert_eq!(shorten_start("/\u{65e5}\u{672c}", 2), "\u{2026}");
+}

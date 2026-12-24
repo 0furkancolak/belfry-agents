@@ -6,12 +6,17 @@ pub mod tests;
 use std::path::PathBuf;
 use std::time::SystemTime;
 
+use unicode_width::UnicodeWidthStr;
+
 use crate::agents::Tool;
 use crate::format::{self, UNKNOWN};
 use crate::monitor::{Row, Snapshot};
 use crate::sessions::{MatchKind, TokenTotals};
 
 pub const NO_AGENTS: &str = "No running Claude Code or Codex process found.";
+
+/// Follows every value from a session that was only matched by its folder.
+pub const GUESS_MARK: char = '?';
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Column {
@@ -97,7 +102,7 @@ fn cell(column: Column, row: &Row, context: &TextContext) -> String {
         Column::Output => token_cell(row, |tokens| tokens.output),
         Column::LastActivity => {
             let time = row.session.as_ref().and_then(|session| session.last_activity);
-            or_unknown(time.map(|time| format::time_ago(time, context.now)))
+            session_value(row, time.map(|time| format::time_ago(time, context.now)))
         }
         Column::Session => match_name(row.session.as_ref().map(|session| session.matched_by)).to_owned(),
         Column::Folder => {
@@ -108,7 +113,21 @@ fn cell(column: Column, row: &Row, context: &TextContext) -> String {
 
 fn token_cell(row: &Row, part: impl Fn(TokenTotals) -> u64) -> String {
     let tokens = row.session.as_ref().and_then(|session| session.tokens);
-    or_unknown(tokens.map(|tokens| format::token_count(part(tokens))))
+    session_value(row, tokens.map(|tokens| format::token_count(part(tokens))))
+}
+
+/// The `SESSION` column can be hidden, so the value itself says when it is a guess.
+fn session_value(row: &Row, text: Option<String>) -> String {
+    let marked = text.map(|text| if is_guessed(row) { format!("{text}{GUESS_MARK}") } else { text });
+    or_unknown(marked)
+}
+
+fn is_guessed(row: &Row) -> bool {
+    row.session.as_ref().is_some_and(|session| session.matched_by == MatchKind::Folder)
+}
+
+pub fn has_guessed_session(snapshot: &Snapshot) -> bool {
+    snapshot.rows.iter().any(is_guessed)
 }
 
 fn or_unknown(text: Option<String>) -> String {
@@ -137,8 +156,9 @@ pub fn lines(snapshot: &Snapshot) -> Vec<Cells> {
     std::iter::once(titles).chain(snapshot.rows.iter().map(|row| cells(row, &context))).collect()
 }
 
+/// Counted in terminal cells, because some characters take two.
 pub fn column_widths(lines: &[Cells]) -> [usize; Column::ALL.len()] {
-    std::array::from_fn(|column| lines.iter().map(|line| line[column].chars().count()).max().unwrap_or(0))
+    std::array::from_fn(|column| lines.iter().map(|line| line[column].width()).max().unwrap_or(0))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

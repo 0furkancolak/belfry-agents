@@ -1,6 +1,7 @@
 //! The live view.
 
 mod layout;
+mod selection;
 #[cfg(test)]
 mod tests;
 
@@ -27,7 +28,7 @@ use layout::VisibleColumn;
 
 /// Upper bound for noticing a signal or a new snapshot.
 const POLL_TIME: Duration = Duration::from_millis(200);
-const KEY_HELP: &str = "q quit   Up/Down select";
+const KEY_HELP: &str = "q quit   Up/Down, j/k select";
 const FIRST_READING: &str = "Reading processes and session files...";
 
 /// Restores the terminal on every way out, including errors and signals.
@@ -114,7 +115,7 @@ impl View {
 
     fn receive(&mut self, snapshots: &Receiver<Snapshot>) -> io::Result<()> {
         match snapshots.try_recv() {
-            Ok(snapshot) => self.snapshot = Some(snapshot),
+            Ok(snapshot) => self.show_next(snapshot),
             Err(TryRecvError::Empty) => {}
             Err(TryRecvError::Disconnected) => {
                 return Err(io::Error::other("monitoring stopped unexpectedly"));
@@ -123,13 +124,21 @@ impl View {
         Ok(())
     }
 
+    fn show_next(&mut self, snapshot: Snapshot) {
+        let rows_before = self.snapshot.as_ref().map_or(&[][..], |before| &before.rows);
+        let selected = self.selection.selected();
+        let position = selected.and_then(|selected| selection::follow(rows_before, selected, &snapshot.rows));
+        self.selection.select(position);
+        self.snapshot = Some(snapshot);
+    }
+
     fn draw(&mut self, frame: &mut Frame) {
         let areas = Layout::vertical([Constraint::Length(1), Constraint::Min(0), Constraint::Length(1)]);
         let [total_area, table_area, help_area] = areas.areas(frame.area());
         let width = usize::from(frame.area().width);
         let Some(snapshot) = &self.snapshot else {
             frame.render_widget(FIRST_READING, total_area);
-            frame.render_widget(help_line(0, width), help_area);
+            frame.render_widget(help_line(&[], width), help_area);
             return;
         };
         let total = layout::shorten_end(&table::total_line(snapshot, self.warn_percent), width);
@@ -137,22 +146,32 @@ impl View {
             .render_widget(Paragraph::new(total).style(total_style(snapshot, self.warn_percent)), total_area);
         if snapshot.rows.is_empty() {
             frame.render_widget(table::NO_AGENTS, table_area);
-            frame.render_widget(help_line(0, width), help_area);
+            frame.render_widget(help_line(&[], width), help_area);
             return;
         }
         let lines = table::lines(snapshot);
         let columns = layout::fit_columns(&table::column_widths(&lines), width);
         frame.render_stateful_widget(agent_table(&lines, &columns), table_area, &mut self.selection);
-        frame.render_widget(help_line(Column::ALL.len() - columns.len(), width), help_area);
+        frame.render_widget(help_line(&table_notes(snapshot, columns.len()), width), help_area);
     }
 }
 
-fn help_line(hidden_columns: usize, width: usize) -> Paragraph<'static> {
-    let text = match hidden_columns {
-        0 => KEY_HELP.to_owned(),
-        count => format!("{KEY_HELP}   {count} columns hidden, widen to show"),
-    };
-    Paragraph::new(layout::shorten_end(&text, width)).style(Modifier::DIM)
+fn help_line(notes: &[String], width: usize) -> Paragraph<'static> {
+    let parts: Vec<&str> = std::iter::once(KEY_HELP).chain(notes.iter().map(String::as_str)).collect();
+    Paragraph::new(layout::shorten_end(&parts.join("   "), width)).style(Modifier::DIM)
+}
+
+/// Explains what the reader of the table cannot know from the table itself.
+fn table_notes(snapshot: &Snapshot, visible_columns: usize) -> Vec<String> {
+    let mut notes = Vec::new();
+    if table::has_guessed_session(snapshot) {
+        notes.push(format!("{} guessed", table::GUESS_MARK));
+    }
+    let hidden_columns = Column::ALL.len() - visible_columns;
+    if hidden_columns > 0 {
+        notes.push(format!("{hidden_columns} columns hidden"));
+    }
+    notes
 }
 
 fn next_action() -> io::Result<Action> {

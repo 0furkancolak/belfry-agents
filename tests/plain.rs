@@ -61,8 +61,8 @@ fn shows_tokens_of_both_tools_but_no_message_text() {
     let output = print_once(&home);
     let folder = home.work_folder();
     let folder = folder.to_str().unwrap();
-    assert_contains_all(&row_of(&claude, &output), &["claude", "1.5k", "321", "by folder", folder]);
-    assert_contains_all(&row_of(&codex, &output), &["codex", "2.0k", "3.0k", "654", "by folder", folder]);
+    assert_contains_all(&row_of(&claude, &output), &["claude", "1.5k?", "321?", "by folder", folder]);
+    assert_contains_all(&row_of(&codex, &output), &["codex", "2.0k?", "3.0k?", "654?", "by folder", folder]);
     assert!(text(&output.stdout).contains("Total "));
     assert!(!text(&output.stdout).contains(SECRET_MESSAGE));
     assert!(output.stderr.is_empty());

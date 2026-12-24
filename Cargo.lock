@@ -3,20 +3,6 @@
 version = 4
 
 [[package]]
-name = "belfry-agents"
-version = "0.1.0"
-dependencies = [
- "humantime",
- "nix",
- "ratatui",
- "serde",
- "serde_json",
- "signal-hook 0.4.6",
- "sysinfo",
- "tempfile",
-]
-
-[[package]]
 name = "allocator-api2"
 version = "0.2.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -36,6 +22,21 @@ name = "autocfg"
 version = "1.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
+
+[[package]]
+name = "belfry-agents"
+version = "0.1.0"
+dependencies = [
+ "humantime",
+ "nix",
+ "ratatui",
+ "serde",
+ "serde_json",
+ "signal-hook 0.4.6",
+ "sysinfo",
+ "tempfile",
+ "unicode-width",
+]
 
 [[package]]
 name = "bitflags"

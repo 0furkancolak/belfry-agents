@@ -3,6 +3,8 @@
 #[cfg(test)]
 mod tests;
 
+use unicode_width::UnicodeWidthStr;
+
 use crate::table::Column;
 
 pub const COLUMN_GAP: usize = 1;
@@ -61,27 +63,20 @@ fn needed_width(column: Column, content_width: usize) -> usize {
 
 /// Keeps the end, which tells folders apart.
 pub fn shorten_start(text: &str, width: usize) -> String {
-    let length = text.chars().count();
-    if length <= width {
+    if text.width() <= width {
         return text.to_owned();
     }
-    let kept = text.chars().skip(length + 1 - width.max(1));
-    std::iter::once(ELLIPSIS).chain(kept).collect()
+    let mut endings = text.char_indices().map(|(start, _)| &text[start..]);
+    let longest_fitting = endings.find(|ending| ending.width() < width).unwrap_or_default();
+    format!("{ELLIPSIS}{longest_fitting}")
 }
 
 /// Drops whole words, so that no number is cut in half.
 pub fn shorten_end(text: &str, width: usize) -> String {
-    if text.chars().count() <= width {
+    if text.width() <= width {
         return text.to_owned();
     }
-    let mut shortened = String::new();
-    for word in text.split(' ') {
-        if shortened.chars().count() + word.chars().count() + 2 > width {
-            break;
-        }
-        shortened.push_str(word);
-        shortened.push(' ');
-    }
-    shortened.push(ELLIPSIS);
-    shortened
+    let mut word_ends = text.rmatch_indices(' ').map(|(end, _)| &text[..=end]);
+    let longest_fitting = word_ends.find(|beginning| beginning.width() < width).unwrap_or_default();
+    format!("{longest_fitting}{ELLIPSIS}")
 }

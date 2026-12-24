@@ -21,6 +21,11 @@ Options:
   -h, --help              Show this help
   -V, --version           Show the version
 
+Keys of the live view:
+  Up/Down or k/j select a row; q, Esc or Ctrl+C quit
+
+A value ending in ? belongs to a session that was guessed by its folder.
+
 Without a terminal on standard output the table is printed once.";
 
 const INTERVAL_SECONDS: RangeInclusive<u64> = 1..=3600;
