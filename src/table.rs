@@ -1,5 +1,6 @@
 //! Table content shared by the plain and the live view.
 
+pub mod layout;
 #[cfg(test)]
 pub mod tests;
 

@@ -7,7 +7,6 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::table::Column;
 
-pub const COLUMN_GAP: usize = 1;
 const SHORTEST_FOLDER: usize = 12;
 const ELLIPSIS: char = '\u{2026}';
 
@@ -36,16 +35,20 @@ pub struct VisibleColumn {
 }
 
 /// Returns the columns that fit, in display order. Only the folder may be narrower than its content.
-pub fn fit_columns(content_widths: &[usize; Column::ALL.len()], available: usize) -> Vec<VisibleColumn> {
+pub fn fit_columns(
+    content_widths: &[usize; Column::ALL.len()],
+    available: usize,
+    gap: usize,
+) -> Vec<VisibleColumn> {
     let mut visible = Vec::new();
-    let mut remaining = available + COLUMN_GAP;
+    let mut remaining = available + gap;
     for column in BY_IMPORTANCE {
         let Some(index) = Column::ALL.iter().position(|other| *other == column) else { continue };
         let width = needed_width(column, content_widths[index]);
-        if width + COLUMN_GAP > remaining {
+        if width + gap > remaining {
             break;
         }
-        remaining -= width + COLUMN_GAP;
+        remaining -= width + gap;
         visible.push(VisibleColumn { column, index, width });
     }
     if let Some(folder) = visible.iter_mut().find(|visible| visible.column == Column::Folder) {

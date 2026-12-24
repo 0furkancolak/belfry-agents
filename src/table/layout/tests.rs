@@ -1,9 +1,10 @@
 use super::*;
 
+const GAP: usize = 1;
 const WIDTHS: [usize; Column::ALL.len()] = [6, 7, 8, 6, 7, 7, 7, 7, 9, 13, 9, 40];
 
 fn columns_at(available: usize) -> Vec<Column> {
-    fit_columns(&WIDTHS, available).iter().map(|visible| visible.column).collect()
+    fit_columns(&WIDTHS, available, GAP).iter().map(|visible| visible.column).collect()
 }
 
 #[test]
@@ -14,9 +15,9 @@ fn wide_terminal_shows_every_column() {
 #[test]
 fn never_uses_more_than_the_available_width() {
     for available in 0..200 {
-        let visible = fit_columns(&WIDTHS, available);
-        let used: usize = visible.iter().map(|visible| visible.width + COLUMN_GAP).sum();
-        assert!(used <= available + COLUMN_GAP, "{used} columns used of {available}");
+        let visible = fit_columns(&WIDTHS, available, GAP);
+        let used: usize = visible.iter().map(|visible| visible.width + GAP).sum();
+        assert!(used <= available + GAP, "{used} columns used of {available}");
         let is_whole = |visible: &VisibleColumn| visible.width >= WIDTHS[visible.index];
         assert!(visible.iter().all(|visible| visible.column == Column::Folder || is_whole(visible)));
     }

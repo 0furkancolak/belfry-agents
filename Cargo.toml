@@ -6,7 +6,13 @@ rust-version = "1.95"
 publish = false
 description = "Shows memory, CPU, running time and token totals of running Claude Code and Codex processes"
 
+[features]
+# The window. It needs a newer Rust and many more dependencies, so it is off by default.
+gui = ["dep:gpui", "dep:gpui_platform"]
+
 [dependencies]
+gpui = { version = "0.3.0", default-features = false, optional = true }
+gpui_platform = { version = "0.3.0", default-features = false, features = ["font-kit", "x11", "wayland", "runtime_shaders"], optional = true }
 humantime = "2.4.0"
 ratatui = { version = "0.30.2", default-features = false, features = ["crossterm"] }
 serde = { version = "1.0.230", features = ["derive"] }

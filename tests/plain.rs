@@ -153,3 +153,20 @@ fn adds_up_agents_in_one_folder() {
     assert_eq!(row.split_whitespace().next(), Some("2"));
     assert_contains_all(row, &["2.0k?", "3.0k?", "654?", "1 of 2"]);
 }
+
+#[cfg(not(feature = "gui"))]
+#[test]
+fn explains_how_to_get_the_window() {
+    let output = Home::new().monitor().arg("--gui").output().unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert!(text(&output.stderr).contains("--features gui"));
+}
+
+#[cfg(all(feature = "gui", target_os = "linux"))]
+#[test]
+fn window_needs_a_display() {
+    let mut command = Home::new().monitor();
+    let output = command.arg("--gui").env_remove("DISPLAY").env_remove("WAYLAND_DISPLAY").output().unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert!(text(&output.stderr).contains("cannot open a window"));
+}

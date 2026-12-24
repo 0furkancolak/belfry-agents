@@ -1,7 +1,5 @@
 //! The live view.
 
-mod layout;
-mod selection;
 #[cfg(test)]
 mod tests;
 
@@ -21,11 +19,13 @@ use signal_hook::consts::{SIGHUP, SIGINT, SIGQUIT, SIGTERM};
 
 use crate::cli::Options;
 use crate::monitor::{self, Monitor, Snapshot};
+use crate::selection;
+use crate::table::layout::{self, VisibleColumn};
 use crate::table::{self, Cells, Column, MemoryLevel, Side};
-use layout::VisibleColumn;
 
 /// Upper bound for noticing a signal or a new snapshot.
 const POLL_TIME: Duration = Duration::from_millis(200);
+const COLUMN_GAP: usize = 1;
 const KEY_HELP: &str = "q quit   Up/Down, j/k select";
 const FIRST_READING: &str = "Reading processes and session files...";
 
@@ -135,7 +135,7 @@ impl View {
             return;
         }
         let lines = table::lines(snapshot);
-        let columns = layout::fit_columns(&table::column_widths(&lines), width);
+        let columns = layout::fit_columns(&table::column_widths(&lines), width, COLUMN_GAP);
         frame.render_stateful_widget(agent_table(&lines, &columns), table_area, &mut self.selection);
         frame.render_widget(help_line(&table_notes(snapshot, columns.len()), width), help_area);
     }
@@ -181,7 +181,7 @@ fn agent_table(lines: &[Cells], columns: &[VisibleColumn]) -> Table<'static> {
     let titles = rows.next().unwrap_or_default();
     let widths = columns.iter().map(|visible| Constraint::Length(visible.width as u16));
     Table::new(rows, widths)
-        .column_spacing(layout::COLUMN_GAP as u16)
+        .column_spacing(COLUMN_GAP as u16)
         .header(titles.style(Modifier::UNDERLINED))
         .row_highlight_style(Modifier::REVERSED)
 }

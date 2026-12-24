@@ -3,10 +3,13 @@ mod cli;
 mod folder_table;
 mod format;
 mod groups;
+#[cfg(feature = "gui")]
+mod gui;
 mod json;
 mod monitor;
 mod plain;
 mod processes;
+mod selection;
 mod sessions;
 mod table;
 mod tui;
@@ -57,6 +60,12 @@ fn new_monitor() -> io::Result<Monitor> {
     Monitor::new(SessionHomes::from_environment())
 }
 
+#[cfg(feature = "gui")]
+fn open_window(options: &Options) -> io::Result<()> {
+    gui::run(new_monitor()?, options)
+}
+
+#[cfg(not(feature = "gui"))]
 fn open_window(_options: &Options) -> io::Result<()> {
     Err(io::Error::other(
         "this build has no window, install it with: cargo install --path . --locked --features gui",
