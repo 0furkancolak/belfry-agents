@@ -10,7 +10,7 @@ use std::time::Duration;
 pub const USAGE_ERROR: u8 = 2;
 
 pub const USAGE: &str = "\
-Usage: agent-monitor [OPTIONS]
+Usage: belfry-agents [OPTIONS]
 
 Shows running Claude Code and Codex processes. Read only.
 

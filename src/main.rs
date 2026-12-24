@@ -19,14 +19,14 @@ fn main() -> ExitCode {
     let command = match cli::parse(std::env::args_os().skip(1)) {
         Ok(command) => command,
         Err(message) => {
-            eprintln!("agent-monitor: {message}\n\n{}", cli::USAGE);
+            eprintln!("belfry-agents: {message}\n\n{}", cli::USAGE);
             return ExitCode::from(cli::USAGE_ERROR);
         }
     };
     match run(command) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("agent-monitor: {error}");
+            eprintln!("belfry-agents: {error}");
             ExitCode::FAILURE
         }
     }
@@ -35,7 +35,7 @@ fn main() -> ExitCode {
 fn run(command: Command) -> std::io::Result<()> {
     match command {
         Command::Help => plain::print(cli::USAGE),
-        Command::Version => plain::print(concat!("agent-monitor ", env!("CARGO_PKG_VERSION"))),
+        Command::Version => plain::print(concat!("belfry-agents ", env!("CARGO_PKG_VERSION"))),
         Command::Watch(options) => watch(&options),
     }
 }

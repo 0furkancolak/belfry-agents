@@ -1,4 +1,4 @@
-# agent-monitor
+# belfry-agents
 
 Bilgisayarda açık olan Claude Code ve Codex süreçlerini tek tabloda gösterir: bellek, CPU, çalışma süresi, token toplamları ve son hareket. Yalnızca okur. Mesaj içeriğini göstermez ve saklamaz, oturumları durdurmaz.
 
