@@ -8,8 +8,8 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// Programs that can run an agent, or a wrapper around it, from a script file.
-const INTERPRETERS: [&str; 6] = ["node", "bun", "sh", "bash", "zsh", "dash"];
+const SHELLS: [&str; 4] = ["sh", "bash", "zsh", "dash"];
+const JAVASCRIPT_RUNTIMES: [&str; 2] = ["node", "bun"];
 const CLAUDE_PACKAGE_SCRIPT: &str = "claude-code/cli.js";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -22,14 +22,16 @@ pub enum Tool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Program {
     Native(Tool),
-    /// Run by an interpreter. It may be the agent itself or only a launcher for the native one.
-    Script(Tool),
+    /// Run by a JavaScript runtime. It may be the agent itself or only a launcher for the native one.
+    JavaScript(Tool),
+    /// A shell script named like the agent. It can only be a launcher.
+    ShellWrapper(Tool),
 }
 
 impl Program {
     fn tool(self) -> Tool {
         match self {
-            Self::Native(tool) | Self::Script(tool) => tool,
+            Self::Native(tool) | Self::JavaScript(tool) | Self::ShellWrapper(tool) => tool,
         }
     }
 }
@@ -76,25 +78,56 @@ pub struct AgentList {
 pub fn identify(command: &CommandLine) -> Option<Program> {
     let executable_name = command.executable.and_then(Path::file_name);
     let called_as = command.arguments.first().and_then(|argument| Path::new(argument).file_name());
-    if [executable_name, called_as].into_iter().flatten().any(is_interpreter)
-        && let Some(tool) = script_argument(command.arguments).and_then(tool_of_script)
-    {
-        return Some(Program::Script(tool));
+    let runs_in = |programs: &[&str]| {
+        [executable_name, called_as]
+            .into_iter()
+            .flatten()
+            .any(|name| programs.iter().any(|program| name == *program))
+    };
+    if runs_in(&SHELLS) {
+        return script_argument(command.arguments, is_shell_command_flag)
+            .and_then(tool_of_script)
+            .map(Program::ShellWrapper);
     }
-    [Some(command.name), executable_name, called_as]
-        .into_iter()
-        .flatten()
-        .find_map(tool_named)
-        .map(Program::Native)
+    if runs_in(&JAVASCRIPT_RUNTIMES)
+        && let Some(tool) =
+            script_argument(command.arguments, is_javascript_code_flag).and_then(tool_of_script)
+    {
+        return Some(Program::JavaScript(tool));
+    }
+    tool_by_name(command.name, executable_name, called_as).map(Program::Native)
 }
 
-fn is_interpreter(name: &OsStr) -> bool {
-    INTERPRETERS.iter().any(|interpreter| name == *interpreter)
+/// The agents start their own executable under other names for helpers such as `rg`, so the name a
+/// program was called with decides. The other names only count when that one is not readable.
+fn tool_by_name(name: &OsStr, executable_name: Option<&OsStr>, called_as: Option<&OsStr>) -> Option<Tool> {
+    match called_as {
+        Some(called_as) => tool_named(called_as),
+        None => tool_named(name).or_else(|| tool_named(executable_name?)),
+    }
 }
 
-fn script_argument<'a>(arguments: &'a [&OsStr]) -> Option<&'a Path> {
-    let is_flag = |argument: &OsStr| argument.as_encoded_bytes().starts_with(b"-");
-    arguments.iter().skip(1).find(|argument| !is_flag(argument)).map(|script| Path::new(*script))
+/// The script file, or `None` when a flag says that the code itself is on the command line.
+fn script_argument<'a>(arguments: &'a [&OsStr], is_code_flag: impl Fn(&[u8]) -> bool) -> Option<&'a Path> {
+    for argument in arguments.iter().skip(1) {
+        let text = argument.as_encoded_bytes();
+        if !text.starts_with(b"-") {
+            return Some(Path::new(*argument));
+        }
+        if is_code_flag(text) {
+            return None;
+        }
+    }
+    None
+}
+
+/// Short shell flags can be combined, as in `-lc`.
+fn is_shell_command_flag(flag: &[u8]) -> bool {
+    !flag.starts_with(b"--") && flag.contains(&b'c')
+}
+
+fn is_javascript_code_flag(flag: &[u8]) -> bool {
+    [b"-e".as_slice(), b"--eval", b"-p", b"--print", b"-pe"].contains(&flag)
 }
 
 fn tool_of_script(script: &Path) -> Option<Tool> {
@@ -126,12 +159,16 @@ pub fn find_agents(processes: &[ProcessInfo]) -> AgentList {
     AgentList { agents, total_memory_bytes }
 }
 
-fn describe_agent(process: &ProcessInfo, tree: &ProcessTree, counted: &mut HashSet<u32>) -> Option<Agent> {
+fn describe_agent<'a>(
+    process: &'a ProcessInfo,
+    tree: &ProcessTree<'a>,
+    counted: &mut HashSet<u32>,
+) -> Option<Agent> {
     let tool = process.program?.tool();
     if tree.is_launcher(process) {
         return None;
     }
-    let root = tree.launcher_of(process).unwrap_or(process);
+    let root = tree.outermost_launcher_of(process);
     let members = tree.with_descendants(root);
     counted.extend(members.iter().map(|member| member.pid));
     Some(Agent {
@@ -167,7 +204,18 @@ impl<'a> ProcessTree<'a> {
     }
 
     fn is_launcher(&self, process: &ProcessInfo) -> bool {
-        self.children_of(process.pid).iter().any(|child| launches(process, child))
+        matches!(process.program, Some(Program::ShellWrapper(_)))
+            || self.children_of(process.pid).iter().any(|child| launches(process, child))
+    }
+
+    /// Launchers can be chained: a shell wrapper may start a script that starts the native program.
+    fn outermost_launcher_of(&self, process: &'a ProcessInfo) -> &'a ProcessInfo {
+        let mut seen = HashSet::from([process.pid]);
+        let mut outermost = process;
+        while let Some(parent) = self.launcher_of(outermost).filter(|parent| seen.insert(parent.pid)) {
+            outermost = parent;
+        }
+        outermost
     }
 
     fn launcher_of(&self, process: &ProcessInfo) -> Option<&'a ProcessInfo> {
@@ -190,7 +238,8 @@ impl<'a> ProcessTree<'a> {
 
 fn launches(parent: &ProcessInfo, child: &ProcessInfo) -> bool {
     match (parent.program, child.program) {
-        (Some(Program::Script(outer)), Some(Program::Native(inner))) => outer == inner,
+        (Some(Program::ShellWrapper(outer)), Some(inner)) => outer == inner.tool(),
+        (Some(Program::JavaScript(outer)), Some(Program::Native(inner))) => outer == inner,
         _ => false,
     }
 }

@@ -23,8 +23,10 @@ fn process(pid: u32, parent: u32, program: Option<Program>) -> ProcessInfo {
 }
 
 const CLAUDE: Option<Program> = Some(Program::Native(Tool::Claude));
+const CLAUDE_WRAPPER: Option<Program> = Some(Program::ShellWrapper(Tool::Claude));
+const CLAUDE_SCRIPT: Option<Program> = Some(Program::JavaScript(Tool::Claude));
 const CODEX: Option<Program> = Some(Program::Native(Tool::Codex));
-const CODEX_SCRIPT: Option<Program> = Some(Program::Script(Tool::Codex));
+const CODEX_SCRIPT: Option<Program> = Some(Program::JavaScript(Tool::Codex));
 
 #[test]
 fn identifies_native_programs() {
@@ -39,12 +41,11 @@ fn identifies_versioned_executable_by_the_name_it_was_called_with() {
 
 #[test]
 fn identifies_scripts_behind_an_interpreter() {
-    let claude_script = Some(Program::Script(Tool::Claude));
     let package = "node --no-warnings /lib/node_modules/@anthropic-ai/claude-code/cli.js";
-    assert_eq!(identify_words("/usr/bin/node", package), claude_script);
+    assert_eq!(identify_words("/usr/bin/node", package), CLAUDE_SCRIPT);
     assert_eq!(identify_words("/usr/bin/node", "node /usr/bin/codex exec"), CODEX_SCRIPT);
     assert_eq!(identify_words("/usr/bin/node", "node /lib/codex/bin/codex.js"), CODEX_SCRIPT);
-    assert_eq!(identify_words("/bin/bash", "bash /home/u/bin/claude"), claude_script);
+    assert_eq!(identify_words("/bin/bash", "bash /home/u/bin/claude"), CLAUDE_WRAPPER);
 }
 
 #[test]
@@ -106,4 +107,43 @@ fn script_without_native_child_is_the_agent() {
 fn survives_a_cycle_in_the_parent_links() {
     let list = find_agents(&[process(10, 11, CLAUDE), process(11, 10, None)]);
     assert_eq!(list.total_memory_bytes, 20 * MEGABYTE);
+}
+
+#[test]
+fn ignores_code_given_on_the_command_line() {
+    assert_eq!(identify_words("/bin/bash", "bash -c sleep 200; : /x/claude"), None);
+    let command_text = [OsStr::new("bash"), OsStr::new("-lc"), OsStr::new("sleep 200; : /x/claude")];
+    let shell = Some(Path::new("/bin/bash"));
+    let command = CommandLine { name: OsStr::new("bash"), executable: shell, arguments: &command_text };
+    assert_eq!(identify(&command), None);
+    assert_eq!(identify_words("/usr/bin/node", "node -e /x/claude"), None);
+}
+
+#[test]
+fn ignores_helpers_that_reuse_the_agent_executable() {
+    assert_eq!(identify_words("/opt/bin/claude", "rg --files"), None);
+    assert_eq!(identify_words("/opt/bin/codex", "/tmp/apply_patch"), None);
+}
+
+#[test]
+fn shell_wrapper_and_script_share_one_row() {
+    let list = find_agents(&[process(10, 1, CLAUDE_WRAPPER), process(11, 10, CLAUDE_SCRIPT)]);
+    assert_eq!(list.agents.len(), 1);
+    assert_eq!(list.agents[0].pid, 11);
+    assert_eq!(list.agents[0].memory_bytes, 20 * MEGABYTE);
+}
+
+#[test]
+fn chain_of_launchers_shares_one_row() {
+    let wrapper = Some(Program::ShellWrapper(Tool::Codex));
+    let processes = [process(10, 1, wrapper), process(11, 10, CODEX_SCRIPT), process(12, 11, CODEX)];
+    let list = find_agents(&processes);
+    assert_eq!(list.agents.len(), 1);
+    assert_eq!(list.agents[0].pid, 12);
+    assert_eq!(list.agents[0].memory_bytes, 30 * MEGABYTE);
+}
+
+#[test]
+fn shell_wrapper_alone_is_not_an_agent() {
+    assert!(find_agents(&[process(10, 1, CLAUDE_WRAPPER)]).agents.is_empty());
 }
