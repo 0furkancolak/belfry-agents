@@ -2,7 +2,9 @@
 
 Bilgisayarda açık olan Claude Code ve Codex süreçlerini tek tabloda gösterir: bellek, CPU, çalışma süresi, token toplamları ve son hareket. Yalnızca okur. Mesaj içeriğini göstermez ve saklamaz, oturumları durdurmaz.
 
-![belfry-agents penceresi, uydurma verilerle](docs/ekran.png)
+![belfry-agents penceresi, açık tema, uydurma verilerle](docs/ekran.png)
+
+![belfry-agents penceresi, koyu tema, uydurma verilerle](docs/ekran-koyu.png)
 
 ## Çalıştırma
 
@@ -42,7 +44,9 @@ Değerler `--interval=3` biçiminde de yazılabilir.
 
 **Canlı ekran.** Yukarı ve aşağı oklarla veya `k` ve `j` ile satır seçilir. Sıralama değişse de seçim aynı süreçte kalır, süreç biterse yakındaki satıra geçer. `q`, `Esc` veya `Ctrl+C` ile çıkılır. Dar terminalde sığmayan sütunlar gizlenir ve kaç sütunun gizlendiği alt satırda yazar; sayılar yarım gösterilmez. Uzun klasör adları `…` ile kısaltılır.
 
-**Pencere.** Sütun başlığına tıklanınca tablo o sütuna göre sıralanır, yeniden tıklanınca sıra tersine döner. Seçili ajanın token'ları, CPU ve bellek geçmişi altta görünür. Üstteki çubuk toplam belleği, üzerindeki çizgi uyarı eşiğini gösterir. Küçük pencerede önce grafikler, sonra ayrıntılar gizlenir.
+**Pencere.** Üstteki kartlar toplam belleği, ajan sayısını, CPU'yu ve token toplamını gösterir. Bellek çubuğundaki çizgi uyarı eşiğidir. Listede bir sütun başlığına tıklanınca sıralama değişir, yeniden tıklanınca tersine döner. Seçili ajanın CPU ve bellek grafikleri ile token dağılımı ayrıntı panelindedir. Arama; program adına, klasöre ve süreç numarasına bakar, kartlar her zaman bütün ajanları toplar.
+
+Pencere daralınca ayrıntı paneli listenin altına iner, küçük pencerede gizlenir. Sığmayan sütunlar da gizlenir; `Input`, `Cached`, `Output`, `Subagents`, `PID` ve `Session` sütunları yalnızca geniş pencerede görünür. Kısaltılan klasör yolunun tamamı, imleç üzerinde beklerken okunabilir.
 
 | Tuş | İşi |
 | --- | --- |
@@ -51,6 +55,7 @@ Değerler `--interval=3` biçiminde de yazılabilir.
 | `R` | Sırayı ters çevirir |
 | `G` | Klasöre göre gruplar |
 | `T` | Temayı değiştirir: sistem, açık, koyu |
+| `/` veya `Cmd+F`, `Ctrl+F` | Aramaya geçer. `Enter` listeye döner, `Esc` aramayı temizler. |
 | `Tab`, `Enter` | Düğmeler ve sütun başlıkları arasında gezer, seçer |
 | `Cmd+Q` veya `Ctrl+Q` | Çıkar. Pencere kapanınca da program biter. |
 
@@ -82,6 +87,7 @@ Dosyalar artımlı okunur: her yenilemede yalnızca eklenen satırlara bakılır
 - `by folder` yanılabilir: aynı klasörde kısa süre önce kapanmış başka bir oturumun dosyası tek adaysa o gösterilir.
 - Codex'te süreç kaydı kullanılmadığı için aynı klasörde birden fazla Codex süreci veya etkin dosya varsa sonuç `unknown` olur. Codex'in alt ajanları da ayrı dosya yazabildiği için buna yol açabilir.
 - Codex'in alt ajanlarının payı ayrılamaz, bu yüzden `SUBAGENTS` Codex'te `unknown` olur. Codex'in sıkıştırılmış (`.jsonl.zst`) dosyaları sayılmaz.
+- Arama alanında imleç hep sondadır; metnin ortası düzenlenemez, seçim yapılamaz.
 - Penceredeki CPU ve bellek geçmişi program açıkken birikir, kaydedilmez.
 - Pencere Linux'ta X11 ile (Xvfb) denendi. Wayland'da ve gerçek ekran kartıyla denenmedi. X sunucusuna bağlanılamazsa GPUI programı hata iletisiyle sonlandırır.
 - Token sayıları oturum dosyasının tamamına aittir. Sürdürülen bir oturumda sürecin başlamasından önceki kullanım da görünür.
@@ -91,3 +97,7 @@ Dosyalar artımlı okunur: her yenilemede yalnızca eklenen satırlara bakılır
 - Başka bir adla (örneğin farklı adlı bir sembolik bağla) başlatılan ajanlar listelenmez.
 - Başka kullanıcılara ait süreçlerin klasörü okunamayabilir. Böyle satırlarda klasör `unknown` görünür.
 - Program `kill -9` ile sonlandırılırsa terminal eski haline dönmez, `reset` komutu düzeltir.
+
+## Simgeler
+
+Penceredeki simgeler [Lucide](https://lucide.dev) projesindendir (ISC, bir kısmı MIT). Lisans metni `assets/icons/LICENSE` dosyasındadır.

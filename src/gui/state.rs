@@ -6,12 +6,14 @@ mod tests;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use super::columns::Column;
 use super::history::{History, Sample};
 use super::sort::SortOrder;
+use crate::format;
 use crate::groups::{self, FolderGroup};
 use crate::monitor::{Row, Snapshot};
 use crate::selection;
-use crate::table::{Column, MemoryLevel, memory_level};
+use crate::table::{MemoryLevel, memory_level, tool_name};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Grouping {
@@ -58,6 +60,8 @@ pub struct WindowState {
     history: History,
     order: SortOrder,
     grouping: Grouping,
+    /// Lower case. Empty shows every agent.
+    filter: String,
     /// Position in the rows of the snapshot, which are kept in display order.
     selected: Option<usize>,
 }
@@ -72,6 +76,7 @@ impl WindowState {
             history: History::default(),
             order: SortOrder::default(),
             grouping: Grouping::None,
+            filter: String::new(),
             selected: None,
         }
     }
@@ -111,18 +116,27 @@ impl WindowState {
     }
 
     pub fn select(&mut self, index: usize) {
-        if index < self.row_count() {
+        if index < self.rows().len() {
             self.selected = Some(index);
         }
     }
 
     pub fn move_selection(&mut self, step: Step) {
-        let Some(last) = self.row_count().checked_sub(1) else { return };
-        self.selected = Some(match (self.selected, step) {
+        let shown = self.shown_indices();
+        let Some(last) = shown.len().checked_sub(1) else { return };
+        let position = shown.iter().position(|index| Some(*index) == self.selected);
+        let next = match (position, step) {
             (None, _) => 0,
-            (Some(index), Step::Previous) => index.saturating_sub(1),
-            (Some(index), Step::Next) => (index + 1).min(last),
-        });
+            (Some(position), Step::Previous) => position.saturating_sub(1),
+            (Some(position), Step::Next) => (position + 1).min(last),
+        };
+        self.selected = Some(shown[next]);
+    }
+
+    /// Shows only the agents whose name, folder or process ID contains the text.
+    pub fn set_filter(&mut self, text: &str) {
+        self.filter = text.trim().to_lowercase();
+        self.select_a_shown_agent();
     }
 
     pub fn sort_by(&mut self, column: Column) {
@@ -152,13 +166,13 @@ impl WindowState {
     }
 
     pub fn lines(&self) -> Vec<Line<'_>> {
-        let rows = self.snapshot.as_ref().map_or(&[][..], |snapshot| &snapshot.rows);
+        let rows = self.rows();
         let mut groups = match self.grouping {
             Grouping::None => Vec::new(),
-            Grouping::ByFolder => groups::by_folder(rows),
+            Grouping::ByFolder => groups::by_folder(&self.shown_rows()),
         };
         let mut lines = Vec::new();
-        for (index, row) in rows.iter().enumerate() {
+        for (index, row) in rows.iter().enumerate().filter(|(_, row)| self.is_shown(row)) {
             let starts_here = groups.iter().position(|group| group.folder == row.agent.folder);
             lines.extend(starts_here.map(|group| Line::Folder(groups.swap_remove(group))));
             lines.push(Line::Agent { index, row });
@@ -166,8 +180,34 @@ impl WindowState {
         lines
     }
 
-    fn row_count(&self) -> usize {
-        self.snapshot.as_ref().map_or(0, |snapshot| snapshot.rows.len())
+    fn rows(&self) -> &[Row] {
+        self.snapshot.as_ref().map_or(&[], |snapshot| &snapshot.rows)
+    }
+
+    fn is_shown(&self, row: &Row) -> bool {
+        let agent = &row.agent;
+        let home = std::env::home_dir();
+        let folder = agent.folder.as_ref().map(|path| format::folder(path, home.as_deref()).to_lowercase());
+        tool_name(agent.tool).contains(&self.filter)
+            || agent.pid.to_string().contains(&self.filter)
+            || folder.is_some_and(|folder| folder.contains(&self.filter))
+    }
+
+    fn shown_indices(&self) -> Vec<usize> {
+        self.rows().iter().enumerate().filter(|(_, row)| self.is_shown(row)).map(|(index, _)| index).collect()
+    }
+
+    fn shown_rows(&self) -> Vec<Row> {
+        self.rows().iter().filter(|row| self.is_shown(row)).cloned().collect()
+    }
+
+    /// The details never describe an agent that is not in the list.
+    fn select_a_shown_agent(&mut self) {
+        let shown = self.shown_indices();
+        let is_selection_shown = self.selected.is_some_and(|selected| shown.contains(&selected));
+        if !is_selection_shown {
+            self.selected = shown.first().copied();
+        }
     }
 
     fn arrange_again(&mut self) {
@@ -182,9 +222,9 @@ impl WindowState {
         if self.grouping == Grouping::ByFolder {
             snapshot.rows = keep_folders_together(snapshot.rows);
         }
-        let rows_before = self.snapshot.as_ref().map_or(&[][..], |before| &before.rows);
-        self.selected = selection::follow(rows_before, self.selected.unwrap_or(0), &snapshot.rows);
+        self.selected = selection::follow(self.rows(), self.selected.unwrap_or(0), &snapshot.rows);
         self.snapshot = Some(snapshot);
+        self.select_a_shown_agent();
     }
 }
 

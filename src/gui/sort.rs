@@ -6,9 +6,10 @@ mod tests;
 use std::cmp::Ordering;
 use std::time::UNIX_EPOCH;
 
+use super::columns::Column;
 use crate::monitor::Row;
 use crate::sessions::{MatchKind, TokenTotals};
-use crate::table::{Column, tool_name};
+use crate::table::tool_name;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Direction {
@@ -90,6 +91,7 @@ fn sort_value(column: Column, row: &Row) -> Option<SortValue> {
         Column::Memory => Some(agent.memory_bytes),
         Column::Cpu => Some((agent.cpu_percent * 1000.0) as u64),
         Column::Running => Some(agent.running_time.as_secs()),
+        Column::Tokens => tokens(TokenTotals::sum),
         Column::Input => tokens(|tokens| tokens.input),
         Column::Cached => tokens(|tokens| tokens.cached),
         Column::Output => tokens(|tokens| tokens.output),

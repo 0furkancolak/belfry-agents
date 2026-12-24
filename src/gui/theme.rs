@@ -4,18 +4,21 @@ use gpui::{Hsla, WindowAppearance, rgb};
 
 use super::state::ThemeChoice;
 
+const SELECTED_OPACITY: f32 = 0.12;
+const HOVERED_OPACITY: f32 = 0.05;
+const PRESSED_OPACITY: f32 = 0.10;
+
 #[derive(Debug, Clone, Copy)]
 pub struct Theme {
     pub background: Hsla,
-    pub panel: Hsla,
+    pub surface: Hsla,
     pub border: Hsla,
     pub text: Hsla,
-    pub quiet_text: Hsla,
-    pub selected: Hsla,
-    pub hovered: Hsla,
+    pub secondary_text: Hsla,
     pub accent: Hsla,
-    pub memory: Hsla,
+    pub success: Hsla,
     pub warning: Hsla,
+    pub error: Hsla,
 }
 
 impl Theme {
@@ -28,33 +31,43 @@ impl Theme {
         }
     }
 
+    pub fn selected(&self) -> Hsla {
+        self.accent.opacity(SELECTED_OPACITY)
+    }
+
+    pub fn hovered(&self) -> Hsla {
+        self.text.opacity(HOVERED_OPACITY)
+    }
+
+    pub fn pressed(&self) -> Hsla {
+        self.text.opacity(PRESSED_OPACITY)
+    }
+
     fn light() -> Self {
         Self {
-            background: rgb(0xffffff).into(),
-            panel: rgb(0xf5f6f8).into(),
-            border: rgb(0xd9dce1).into(),
-            text: rgb(0x1c2026).into(),
-            quiet_text: rgb(0x5d6570).into(),
-            selected: rgb(0xd6e6fb).into(),
-            hovered: rgb(0xeceff3).into(),
-            accent: rgb(0x1a66c9).into(),
-            memory: rgb(0x0f7b5f).into(),
-            warning: rgb(0xb3261e).into(),
+            background: rgb(0xf7f8fa).into(),
+            surface: rgb(0xffffff).into(),
+            border: rgb(0xe4e7ec).into(),
+            text: rgb(0x1a1d23).into(),
+            secondary_text: rgb(0x667085).into(),
+            accent: rgb(0x3b6ff5).into(),
+            success: rgb(0x16a34a).into(),
+            warning: rgb(0xd97706).into(),
+            error: rgb(0xdc2626).into(),
         }
     }
 
     fn dark() -> Self {
         Self {
-            background: rgb(0x16181c).into(),
-            panel: rgb(0x1e2126).into(),
-            border: rgb(0x353a42).into(),
-            text: rgb(0xe6e8eb).into(),
-            quiet_text: rgb(0x9aa2ad).into(),
-            selected: rgb(0x24405f).into(),
-            hovered: rgb(0x282c33).into(),
-            accent: rgb(0x6cb0ff).into(),
-            memory: rgb(0x55c9a5).into(),
-            warning: rgb(0xff8a80).into(),
+            background: rgb(0x15171c).into(),
+            surface: rgb(0x1d2027).into(),
+            border: rgb(0x2c313b).into(),
+            text: rgb(0xe8eaed).into(),
+            secondary_text: rgb(0x98a1b0).into(),
+            accent: rgb(0x6c93ff).into(),
+            success: rgb(0x4ade80).into(),
+            warning: rgb(0xfbbf24).into(),
+            error: rgb(0xf87171).into(),
         }
     }
 }

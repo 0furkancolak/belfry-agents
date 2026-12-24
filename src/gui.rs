@@ -1,11 +1,16 @@
 //! The window: opening it, feeding it with snapshots, and closing the program with it.
 
 mod chart;
+mod columns;
 mod history;
+mod icons;
+mod layout;
 mod platform;
+mod search;
 mod sort;
 mod state;
 mod theme;
+mod totals;
 mod view;
 
 use std::cell::RefCell;
@@ -15,8 +20,8 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Duration;
 
 use gpui::{
-    App, AsyncApp, Bounds, KeyBinding, Menu, MenuItem, QuitMode, TitlebarOptions, WeakEntity, WindowBounds,
-    WindowOptions, actions, prelude::*, px, size,
+    App, AsyncApp, Bounds, KeyBinding, Menu, MenuItem, NoAction, QuitMode, TitlebarOptions, WeakEntity,
+    WindowBounds, WindowOptions, actions, prelude::*, px, size,
 };
 
 use crate::cli::Options;
@@ -27,10 +32,13 @@ use view::MonitorView;
 const APPLICATION_NAME: &str = "belfry-agents";
 /// Upper bound for showing a new snapshot. Looking for one costs next to nothing.
 const POLL_TIME: Duration = Duration::from_millis(200);
-const START_WIDTH: f32 = 1120.0;
-const START_HEIGHT: f32 = 680.0;
-const SMALLEST_WIDTH: f32 = 340.0;
-const SMALLEST_HEIGHT: f32 = 240.0;
+const START_WIDTH: f32 = 1200.0;
+const START_HEIGHT: f32 = 760.0;
+const SMALLEST_WIDTH: f32 = 400.0;
+const SMALLEST_HEIGHT: f32 = 300.0;
+/// Single letters are shortcuts everywhere except here.
+const SEARCH_CONTEXT: &str = "Search";
+const KEYS_THAT_TYPE: [&str; 6] = ["k", "j", "r", "g", "t", "/"];
 
 actions!(
     belfry_agents,
@@ -44,7 +52,12 @@ actions!(
         ToggleGrouping,
         ChangeTheme,
         FocusNext,
-        FocusPrevious
+        FocusPrevious,
+        FocusSearch,
+        LeaveSearch,
+        ClearSearch,
+        DeleteCharacter,
+        Paste
     ]
 );
 
@@ -84,7 +97,16 @@ fn bind_keys(cx: &mut App) {
         KeyBinding::new("t", ChangeTheme, None),
         KeyBinding::new("tab", FocusNext, None),
         KeyBinding::new("shift-tab", FocusPrevious, None),
+        KeyBinding::new("/", FocusSearch, None),
+        KeyBinding::new("cmd-f", FocusSearch, None),
+        KeyBinding::new("ctrl-f", FocusSearch, None),
+        KeyBinding::new("enter", LeaveSearch, Some(SEARCH_CONTEXT)),
+        KeyBinding::new("escape", ClearSearch, Some(SEARCH_CONTEXT)),
+        KeyBinding::new("backspace", DeleteCharacter, Some(SEARCH_CONTEXT)),
+        KeyBinding::new("cmd-v", Paste, Some(SEARCH_CONTEXT)),
+        KeyBinding::new("ctrl-v", Paste, Some(SEARCH_CONTEXT)),
     ]);
+    cx.bind_keys(KEYS_THAT_TYPE.map(|key| KeyBinding::new(key, NoAction, Some(SEARCH_CONTEXT))));
     cx.set_menus([Menu::new(APPLICATION_NAME).items([MenuItem::action("Quit", Quit)])]);
 }
 

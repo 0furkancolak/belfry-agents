@@ -127,3 +127,48 @@ fn theme_choice_goes_round() {
     let start = ThemeChoice::Automatic;
     assert_eq!(start.next().next().next(), start);
 }
+
+#[test]
+fn filter_matches_folder_name_and_process_id() {
+    let mut state = state_with(&[(1, "/Site", 30), (22, "/api", 20), (3, "/api", 10)]);
+    let shown = |state: &WindowState| -> Vec<u32> {
+        state
+            .lines()
+            .iter()
+            .filter_map(|line| match line {
+                Line::Agent { row, .. } => Some(row.agent.pid),
+                Line::Folder(_) => None,
+            })
+            .collect()
+    };
+    state.set_filter(" SITE ");
+    assert_eq!(shown(&state), [1]);
+    state.set_filter("22");
+    assert_eq!(shown(&state), [22]);
+    state.set_filter("claude");
+    assert_eq!(shown(&state), [1, 22, 3]);
+    state.set_filter("nothing");
+    assert!(shown(&state).is_empty() && state.selected_row().is_none());
+}
+
+#[test]
+fn selection_stays_inside_the_filtered_list() {
+    let mut state = state_with(&AGENTS);
+    state.set_filter("/a");
+    state.move_selection(Step::Next);
+    assert_eq!(selected_pid(&state), Some(3));
+    state.set_filter("/b");
+    assert_eq!(selected_pid(&state), Some(2));
+    state.show(snapshot_of(&AGENTS));
+    state.move_selection(Step::Previous);
+    assert_eq!(selected_pid(&state), Some(2));
+}
+
+#[test]
+fn folder_heading_counts_only_the_filtered_agents() {
+    let mut state = state_with(&[(11, "/a", 30), (2, "/a", 20), (12, "/a", 10)]);
+    state.toggle_grouping();
+    state.set_filter("1");
+    let lines = state.lines();
+    assert!(matches!(&lines[0], Line::Folder(group) if group.agents == 2), "{lines:?}");
+}
