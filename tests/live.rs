@@ -113,9 +113,11 @@ fn quits_on_key() {
 }
 
 #[test]
-fn restores_the_terminal_when_terminated() {
-    let mut view = LiveView::start();
-    view.wait_for_agent();
-    kill(Pid::from_raw(view.child.id() as i32), Signal::SIGTERM).unwrap();
-    view.assert_ends_cleanly();
+fn restores_the_terminal_on_signals() {
+    for signal in [Signal::SIGTERM, Signal::SIGHUP, Signal::SIGINT, Signal::SIGQUIT] {
+        let mut view = LiveView::start();
+        view.wait_for_agent();
+        kill(Pid::from_raw(view.child.id() as i32), signal).unwrap();
+        view.assert_ends_cleanly();
+    }
 }

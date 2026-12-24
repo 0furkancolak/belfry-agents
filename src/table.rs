@@ -65,19 +65,22 @@ impl Column {
     }
 }
 
+/// One text for each of `Column::ALL`, in that order.
+pub type Cells = [String; Column::ALL.len()];
+
 /// What is needed besides the row itself to write it as text.
-pub struct TextContext {
-    pub now: SystemTime,
-    pub home: Option<PathBuf>,
+struct TextContext {
+    now: SystemTime,
+    home: Option<PathBuf>,
 }
 
 impl TextContext {
-    pub fn of(snapshot: &Snapshot) -> Self {
+    fn of(snapshot: &Snapshot) -> Self {
         Self { now: snapshot.taken_at, home: std::env::home_dir() }
     }
 }
 
-pub fn cells(row: &Row, context: &TextContext) -> [String; Column::ALL.len()] {
+fn cells(row: &Row, context: &TextContext) -> Cells {
     Column::ALL.map(|column| cell(column, row, context))
 }
 
@@ -125,6 +128,17 @@ fn match_name(matched_by: Option<MatchKind>) -> &'static str {
         Some(MatchKind::Folder) => "by folder",
         None => UNKNOWN,
     }
+}
+
+/// The titles followed by one line for each agent.
+pub fn lines(snapshot: &Snapshot) -> Vec<Cells> {
+    let context = TextContext::of(snapshot);
+    let titles = Column::ALL.map(|column| column.title().to_owned());
+    std::iter::once(titles).chain(snapshot.rows.iter().map(|row| cells(row, &context))).collect()
+}
+
+pub fn column_widths(lines: &[Cells]) -> [usize; Column::ALL.len()] {
+    std::array::from_fn(|column| lines.iter().map(|line| line[column].chars().count()).max().unwrap_or(0))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

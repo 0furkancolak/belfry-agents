@@ -8,7 +8,7 @@ use std::thread;
 
 use crate::monitor::{Monitor, Snapshot};
 use crate::processes::CPU_SAMPLE_TIME;
-use crate::table::{self, Column, TextContext};
+use crate::table::{self, Column};
 
 const COLUMN_GAP: &str = "  ";
 
@@ -30,16 +30,10 @@ fn render(snapshot: &Snapshot, warn_percent: u64) -> String {
     if snapshot.rows.is_empty() {
         return format!("{}\n{total}", table::NO_AGENTS);
     }
-    let context = TextContext::of(snapshot);
-    let mut lines = vec![Column::ALL.map(|column| column.title().to_owned())];
-    lines.extend(snapshot.rows.iter().map(|row| table::cells(row, &context)));
-    let widths = column_widths(&lines);
+    let lines = table::lines(snapshot);
+    let widths = table::column_widths(&lines);
     let table: Vec<String> = lines.iter().map(|line| align(line, &widths)).collect();
     format!("{}\n\n{total}", table.join("\n"))
-}
-
-fn column_widths(lines: &[[String; Column::ALL.len()]]) -> [usize; Column::ALL.len()] {
-    std::array::from_fn(|column| lines.iter().map(|line| line[column].chars().count()).max().unwrap_or(0))
 }
 
 fn align(line: &[String], widths: &[usize]) -> String {

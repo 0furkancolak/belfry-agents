@@ -28,11 +28,11 @@ Total 1.0 GiB of 16.0 GiB (6.5%)
 | `--interval <SANİYE>` | Canlı ekranın yenilenme aralığı, 1 ile 3600 arası. Varsayılan 2. |
 | `--warn-percent <N>` | Toplam bellek fiziksel belleğin yüzde N'ine ulaşınca uyarır, 1 ile 100 arası. Varsayılan 50. |
 
-Canlı ekranda yukarı ve aşağı oklarla satır seçilir. `q`, `Esc` veya `Ctrl+C` ile çıkılır.
+Canlı ekranda yukarı ve aşağı oklarla satır seçilir. `q`, `Esc` veya `Ctrl+C` ile çıkılır. Dar terminalde sığmayan sütunlar gizlenir ve kaç sütunun gizlendiği alt satırda yazar; sayılar yarım gösterilmez. Uzun klasör adları `…` ile kısaltılır.
 
 ## Nasıl çalışır
 
-**Süreçler.** Süreç listesi `sysinfo` ile okunur. Adı `claude` veya `codex` olan programlar ve bunları `node` gibi bir yorumlayıcıyla çalıştıran betikler listelenir. Komut satırında istem metni bulunabileceği için argümanlar yalnızca programı tanımakta kullanılır, ekrana yazılmaz.
+**Süreçler.** Süreç listesi `sysinfo` ile okunur. `claude` veya `codex` adıyla başlatılan programlar ve `node` ile çalışan sürümleri listelenir. Kabuk sarmalayıcıları ve başlatıcılar ayrı satır olmaz, başlattıkları ajanın satırına eklenir. Komut satırında istem metni bulunabileceği için argümanlar yalnızca programı tanımakta kullanılır, ekrana yazılmaz.
 
 **Bellek ve CPU.** Her satır, alt süreçlerin tamamını da içerir. CPU'da yüzde 100 bir tam çekirdektir. Bir ajan başka bir ajanın içinde çalışıyorsa ikisinin de satırı vardır, ama toplamda her süreç bir kez sayılır.
 
@@ -40,7 +40,7 @@ Canlı ekranda yukarı ve aşağı oklarla satır seçilir. `q`, `Esc` veya `Ctr
 - Claude Code: `$CLAUDE_CONFIG_DIR/projects/*/*.jsonl` (varsayılan `~/.claude`). Aynı yanıt birkaç satırda tekrarlandığı için mesaj kimliğine göre bir kez sayılır.
 - Codex: `$CODEX_HOME/sessions` (varsayılan `~/.codex`). Dosyadaki son birikimli toplam alınır.
 
-Dosyalar artımlı okunur: her yenilemede yalnızca eklenen satırlara bakılır. Dosya kısalır veya değişirse baştan okunur. Tanınmayan satırlar ve 16 MiB'den uzun satırlar atlanır.
+Dosyalar artımlı okunur: her yenilemede yalnızca eklenen satırlara bakılır. Dosya kısalır, yerine başkası konur veya içeriği yeniden yazılırsa baştan okunur. Tanınmayan satırlar ve 16 MiB'den uzun satırlar atlanır.
 
 **Süreç ile oturumun eşleşmesi.** `SESSION` sütunu eşleşmenin ne kadar kesin olduğunu gösterir:
 - `exact`: Claude Code'un kendi süreç kaydı (`~/.claude/sessions/<pid>.json`) oturumu adıyla belirtiyor.
@@ -58,5 +58,7 @@ Dosyalar artımlı okunur: her yenilemede yalnızca eklenen satırlara bakılır
 - Token sayıları oturum dosyasının tamamına aittir. Sürdürülen bir oturumda sürecin başlamasından önceki kullanım da görünür.
 - `CLAUDE_CONFIG_DIR` ve `CODEX_HOME`, izlenen sürecin değil bu programın ortamından okunur.
 - Bellek, süreçlerin RSS değerlerinin toplamıdır. Ortak kullanılan sayfalar birden fazla sayılabilir.
+- Yeniden yazma; dosyanın boyu, değişme zamanı, ilk 4 KiB'ı ve okunan son 4 KiB'ı ile anlaşılır. Hem büyüyen hem de yalnızca ortası değişen bir dosya fark edilmez.
+- Başka bir adla (örneğin farklı adlı bir sembolik bağla) başlatılan ajanlar listelenmez.
 - Başka kullanıcılara ait süreçlerin klasörü okunamayabilir. Böyle satırlarda klasör `unknown` görünür.
 - Program `kill -9` ile sonlandırılırsa terminal eski haline dönmez, `reset` komutu düzeltir.

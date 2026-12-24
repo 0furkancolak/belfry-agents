@@ -1,5 +1,6 @@
 //! The live view.
 
+mod layout;
 #[cfg(test)]
 mod tests;
 
@@ -16,12 +17,13 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::Text;
 use ratatui::widgets::{Cell, Paragraph, Row, Table, TableState};
 use ratatui::{DefaultTerminal, Frame};
-use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
+use signal_hook::consts::{SIGHUP, SIGINT, SIGQUIT, SIGTERM};
 
 use crate::cli::Options;
 use crate::monitor::{Monitor, Snapshot};
 use crate::processes::CPU_SAMPLE_TIME;
-use crate::table::{self, Column, MemoryLevel, TextContext};
+use crate::table::{self, Cells, Column, MemoryLevel};
+use layout::VisibleColumn;
 
 /// Upper bound for noticing a signal or a new snapshot.
 const POLL_TIME: Duration = Duration::from_millis(200);
@@ -40,7 +42,7 @@ pub fn run(monitor: Monitor, options: &Options) -> io::Result<()> {
 
 fn watch_signals() -> io::Result<Arc<AtomicBool>> {
     let stop_requested = Arc::new(AtomicBool::new(false));
-    for signal in [SIGTERM, SIGINT, SIGHUP] {
+    for signal in [SIGTERM, SIGINT, SIGHUP, SIGQUIT] {
         signal_hook::flag::register(signal, Arc::clone(&stop_requested))?;
     }
     Ok(stop_requested)
@@ -124,19 +126,33 @@ impl View {
     fn draw(&mut self, frame: &mut Frame) {
         let areas = Layout::vertical([Constraint::Length(1), Constraint::Min(0), Constraint::Length(1)]);
         let [total_area, table_area, help_area] = areas.areas(frame.area());
-        frame.render_widget(Paragraph::new(KEY_HELP).style(Modifier::DIM), help_area);
+        let width = usize::from(frame.area().width);
         let Some(snapshot) = &self.snapshot else {
             frame.render_widget(FIRST_READING, total_area);
+            frame.render_widget(help_line(0, width), help_area);
             return;
         };
-        let total = Paragraph::new(table::total_line(snapshot, self.warn_percent));
-        frame.render_widget(total.style(total_style(snapshot, self.warn_percent)), total_area);
+        let total = layout::shorten_end(&table::total_line(snapshot, self.warn_percent), width);
+        frame
+            .render_widget(Paragraph::new(total).style(total_style(snapshot, self.warn_percent)), total_area);
         if snapshot.rows.is_empty() {
             frame.render_widget(table::NO_AGENTS, table_area);
-        } else {
-            frame.render_stateful_widget(agent_table(snapshot), table_area, &mut self.selection);
+            frame.render_widget(help_line(0, width), help_area);
+            return;
         }
+        let lines = table::lines(snapshot);
+        let columns = layout::fit_columns(&table::column_widths(&lines), width);
+        frame.render_stateful_widget(agent_table(&lines, &columns), table_area, &mut self.selection);
+        frame.render_widget(help_line(Column::ALL.len() - columns.len(), width), help_area);
     }
+}
+
+fn help_line(hidden_columns: usize, width: usize) -> Paragraph<'static> {
+    let text = match hidden_columns {
+        0 => KEY_HELP.to_owned(),
+        count => format!("{KEY_HELP}   {count} columns hidden, widen to show"),
+    };
+    Paragraph::new(layout::shorten_end(&text, width)).style(Modifier::DIM)
 }
 
 fn next_action() -> io::Result<Action> {
@@ -156,29 +172,20 @@ fn total_style(snapshot: &Snapshot, warn_percent: u64) -> Style {
     }
 }
 
-fn agent_table(snapshot: &Snapshot) -> Table<'static> {
-    let context = TextContext::of(snapshot);
-    let titles = Column::ALL.map(|column| column.title().to_owned());
-    let rows = snapshot.rows.iter().map(|row| aligned_row(table::cells(row, &context)));
-    Table::new(rows, Column::ALL.map(width_of))
-        .header(aligned_row(titles).style(Modifier::UNDERLINED))
+fn agent_table(lines: &[Cells], columns: &[VisibleColumn]) -> Table<'static> {
+    let mut rows = lines.iter().map(|line| visible_row(line, columns));
+    let titles = rows.next().unwrap_or_default();
+    let widths = columns.iter().map(|visible| Constraint::Length(visible.width as u16));
+    Table::new(rows, widths)
+        .column_spacing(layout::COLUMN_GAP as u16)
+        .header(titles.style(Modifier::UNDERLINED))
         .row_highlight_style(Modifier::REVERSED)
 }
 
-fn aligned_row(cells: [String; Column::ALL.len()]) -> Row<'static> {
-    Row::new(Column::ALL.into_iter().zip(cells).map(|(column, text)| {
-        let alignment = if column.is_right_aligned() { Alignment::Right } else { Alignment::Left };
+fn visible_row(line: &Cells, columns: &[VisibleColumn]) -> Row<'static> {
+    Row::new(columns.iter().map(|visible| {
+        let text = layout::shorten_start(&line[visible.index], visible.width);
+        let alignment = if visible.column.is_right_aligned() { Alignment::Right } else { Alignment::Left };
         Cell::from(Text::from(text).alignment(alignment))
     }))
-}
-
-fn width_of(column: Column) -> Constraint {
-    match column {
-        Column::Agent => Constraint::Length(6),
-        Column::Pid | Column::Input | Column::Cached | Column::Output | Column::Cpu => Constraint::Length(7),
-        Column::Memory | Column::Running => Constraint::Length(8),
-        Column::LastActivity => Constraint::Length(13),
-        Column::Session => Constraint::Length(9),
-        Column::Folder => Constraint::Min(12),
-    }
 }
