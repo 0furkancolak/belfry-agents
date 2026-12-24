@@ -1,4 +1,4 @@
-# agent-monitor
+# belfry-agents
 
 Açık Claude ve Codex oturumlarını izler.
 
