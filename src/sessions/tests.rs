@@ -68,8 +68,12 @@ fn starts_over_when_the_file_is_rewritten() {
     let agent = claude_agent(1, "/work", LONG_AGO);
     let mut store = store(&home);
     assert_eq!(output_tokens(&mut store, &agent), Some(12));
-    fs::write(path, claude_reply("c", 1)).unwrap();
+    fs::write(&path, claude_reply("c", 1)).unwrap();
     assert_eq!(output_tokens(&mut store, &agent), Some(1));
+    fs::write(&path, claude_reply("c", 2)).unwrap();
+    assert_eq!(output_tokens(&mut store, &agent), Some(2));
+    fs::write(&path, claude_reply("d", 3) + &claude_reply("e", 4)).unwrap();
+    assert_eq!(output_tokens(&mut store, &agent), Some(7));
 }
 
 #[test]

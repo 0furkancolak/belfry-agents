@@ -52,7 +52,7 @@ impl SessionLog {
 
     fn read(&mut self, until: ReadUntil) -> io::Result<()> {
         let mut file = open_regular(&self.path)?;
-        if self.tail.is_outdated(&file.metadata()?) {
+        if self.tail.is_outdated(&mut file)? {
             self.tail = Tail::new();
             self.parser = new_parser(self.tool);
         }

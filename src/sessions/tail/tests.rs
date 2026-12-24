@@ -38,7 +38,7 @@ impl Fixture {
     }
 
     fn is_outdated(&self) -> bool {
-        self.tail.is_outdated(&self.path.metadata().unwrap())
+        self.tail.is_outdated(&mut File::open(&self.path).unwrap()).unwrap()
     }
 }
 
@@ -111,4 +111,22 @@ fn refuses_to_open_a_folder_or_missing_file() {
     let folder = tempfile::tempdir().unwrap();
     assert!(open_regular(folder.path()).is_err());
     assert!(open_regular(&folder.path().join("missing")).is_err());
+}
+
+#[test]
+fn notices_content_rewritten_in_place() {
+    for replacement in ["ONE\nTWO\n", "ONE\nTWO\nthree\n"] {
+        let mut log = Fixture::new("one\ntwo\n");
+        log.read();
+        std::fs::write(&log.path, replacement).unwrap();
+        assert!(log.is_outdated(), "{replacement:?}");
+    }
+}
+
+#[test]
+fn appended_lines_are_not_a_rewrite() {
+    let mut log = Fixture::new("one\ntw");
+    log.read();
+    log.append("o\nthree\n");
+    assert!(!log.is_outdated());
 }
