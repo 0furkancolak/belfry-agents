@@ -3,6 +3,9 @@ name = "belfry-agents"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.95"
+license = "MIT"
+repository = "https://github.com/0furkancolak/belfry-agents"
+readme = "README.md"
 publish = false
 description = "Shows memory, CPU, running time and token totals of running Claude Code and Codex processes"
 
