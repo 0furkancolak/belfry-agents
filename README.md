@@ -1,10 +1,10 @@
 # belfry-agents
 
-Bilgisayarda açık olan Claude Code ve Codex süreçlerini tek tabloda gösterir: bellek, CPU, çalışma süresi, token toplamları ve son hareket. Yalnızca okur. Mesaj içeriğini göstermez ve saklamaz, oturumları durdurmaz.
-
-![belfry-agents penceresi, açık tema, uydurma verilerle](docs/ekran.png)
+Bilgisayarda açık olan Claude Code ve Codex süreçlerini gösterir: hangisi çalışıyor, hangisi sizi bekliyor olabilir, ne kadar bellek, CPU ve token kullanıyor. Yalnızca okur. Mesaj içeriğini göstermez ve saklamaz, oturumları durdurmaz.
 
 ![belfry-agents penceresi, koyu tema, uydurma verilerle](docs/ekran-koyu.png)
+
+![belfry-agents penceresi, açık tema, uydurma verilerle](docs/ekran.png)
 
 ## Çalıştırma
 
@@ -15,6 +15,8 @@ cargo run --release                             # canlı terminal ekranı, q ile
 cargo run --release -- --once                   # tabloyu bir kez yazar
 cargo run --release -- --by-folder              # her klasör için bir satır yazar
 cargo run --release -- --json                   # başka programlar için JSON yazar
+cargo run --release -- --csv                    # tablolama programları için CSV yazar
+cargo run --release -- --usage                  # son 7 günün token özetini yazar
 cargo run --release --features gui -- --gui     # pencereyi açar
 ```
 
@@ -23,10 +25,10 @@ Pencere, varsayılanda kapalı olan `gui` özelliğiyle derlenir. Kurmak için `
 Örnek çıktı (yollar ve sayılar uydurmadır):
 
 ```text
-AGENT   PID   MEMORY    CPU  RUNNING    INPUT   CACHED   OUTPUT  SUBAGENTS  LAST ACTIVITY  SESSION    FOLDER
-claude  372  612 MiB  12.3%   2h 05m   102.1k     1.2M    57.6k     138.2k         4s ago  exact      ~/projeler/site
-claude  990  301 MiB   0.0%   3d 04h  unknown  unknown  unknown    unknown        unknown  unknown    ~/projeler/api
-codex   981  148 MiB   0.4%  16m 40s    2.0k?    3.0k?     654?    unknown    1m 10s ago?  by folder  ~/projeler/api
+AGENT   PID   MEMORY    CPU  RUNNING    INPUT   CACHED   OUTPUT  SUBAGENTS  STATUS    LAST ACTIVITY  SESSION    FOLDER
+claude  372  612 MiB  12.3%   2h 05m   102.1k     1.2M    57.6k     138.2k  working          4s ago  exact      ~/projeler/site
+claude  990  301 MiB   0.0%   3d 04h  unknown  unknown  unknown    unknown  unknown         unknown  unknown    ~/projeler/api
+codex   981  148 MiB   0.4%  16m 40s    2.0k?    3.0k?     654?    unknown  waiting?    1m 10s ago?  by folder  ~/projeler/api
 
 Total 1.0 GiB of 16.0 GiB (6.5%)
 ```
@@ -36,28 +38,67 @@ Total 1.0 GiB of 16.0 GiB (6.5%)
 | `--once` | Tabloyu bir kez yazar ve çıkar. Çıktı terminal değilse bu kip kendiliğinden seçilir. |
 | `--by-folder` | Aynı klasörde çalışan ajanları toplar ve bir kez yazar. `KNOWN` sütunu, token toplamının kaç ajanı içerdiğini gösterir. |
 | `--json` | Ajanları ve klasör toplamlarını bir kez JSON olarak yazar. Bilinmeyen değerler `null` olur. |
+| `--csv` | Ajanları bir kez CSV olarak yazar. Bilinmeyen değerler boş kalır. |
+| `--usage` | Son 7 günün token toplamlarını, kapanmış oturumlarla birlikte gün gün yazar. |
 | `--gui` | Pencereyi açar. |
 | `--interval <SANİYE>` | Canlı ekranın ve pencerenin yenilenme aralığı, 1 ile 3600 arası. Varsayılan 2. |
 | `--warn-percent <N>` | Toplam bellek fiziksel belleğin yüzde N'ine ulaşınca uyarır, 1 ile 100 arası. Varsayılan 50. |
 
 Değerler `--interval=3` biçiminde de yazılabilir.
 
-**Canlı ekran.** Yukarı ve aşağı oklarla veya `k` ve `j` ile satır seçilir. Sıralama değişse de seçim aynı süreçte kalır, süreç biterse yakındaki satıra geçer. `q`, `Esc` veya `Ctrl+C` ile çıkılır. Dar terminalde sığmayan sütunlar gizlenir ve kaç sütunun gizlendiği alt satırda yazar; sayılar yarım gösterilmez. Uzun klasör adları `…` ile kısaltılır.
+**Canlı ekran.** Dar terminalde sığmayan sütunlar gizlenir ve kaç sütunun gizlendiği alt satırda yazar; sayılar yarım gösterilmez. Uzun klasör adları `…` ile kısaltılır. Sıralama değişse de seçim aynı süreçte kalır, süreç biterse yakındaki satıra geçer.
 
-**Pencere.** Üstteki kartlar toplam belleği, ajan sayısını, CPU'yu ve token toplamını gösterir. Bellek çubuğundaki çizgi uyarı eşiğidir. Listede bir sütun başlığına tıklanınca sıralama değişir, yeniden tıklanınca tersine döner. Seçili ajanın CPU ve bellek grafikleri ile token dağılımı ayrıntı panelindedir. Arama; program adına, klasöre ve süreç numarasına bakar, kartlar her zaman bütün ajanları toplar.
-
-Pencere daralınca ayrıntı paneli listenin altına iner, küçük pencerede gizlenir. Sığmayan sütunlar da gizlenir; `Input`, `Cached`, `Output`, `Subagents`, `PID` ve `Session` sütunları yalnızca geniş pencerede görünür. Kısaltılan klasör yolunun tamamı, imleç üzerinde beklerken okunabilir.
-
-| Tuş | İşi |
+| Tuş | Canlı ekrandaki işi |
 | --- | --- |
-| Yukarı, Aşağı veya `k`, `j` | Ajan seçer |
-| Sol, Sağ | Sıralanan sütunu değiştirir |
+| Yukarı, Aşağı veya `k`, `j` | Satır seçer |
+| Sağ, Sol veya `s`, `S` | Sıralanan sütunu değiştirir |
+| `r` | Sırayı ters çevirir |
+| `/` | Arar. `Enter` aramayı tutar, `Esc` temizler. |
+| `f` | Yalnızca bir durumu gösterir: bekleyen, çalışan, boşta, bilinmeyen, hepsi |
+| `q`, `Esc` veya `Ctrl+C` | Çıkar |
+
+**Pencere.** Üstteki satır bütün ajanları özetler; bir parçasına tıklanınca yalnızca o durumdaki ajanlar kalır. Yanındaki göstergelerde bellek (çizgi uyarı eşiğidir), CPU, dakikadaki token, toplam token ve fiyat yazdıysanız tahmini tutar bulunur.
+
+Her ajan ortak bir zaman ekseninde bir şerittir. Yeşil bloklar çalıştığı, kırmızı blok sizi bekliyor olabileceği zamandır, mavi çubuklar yeni token'lardır. Çubukların ölçeği bütün şeritlerde aynıdır. Şeride tıklanınca CPU ve bellek grafikleri, token dağılımı, modeller ve klasör düğmeleri açılır. En altta son 7 günün yeni token'ları vardır; açık renkli kısım Codex'in payıdır.
+
+Pencere daralınca düğmelerin yazıları kalkar ve şerit adın altına iner. Çok dar pencerede gruplama ve CSV düğmeleri, alçak pencerede göstergeler ve 7 günlük özet gizlenir; gruplama ve CSV tuşları çalışmaya devam eder.
+
+**Mini pencere.** `M` ile açılan küçük pencere kaç ajanın çalıştığını ve beklediğini, bekleyenlerin adını ve belleği gösterir. Büyük pencere kapatılsa da açık kalır ve onu yeniden açabilir. macOS'ta bütün pencerelerin üstünde kalması beklenir (denenmedi), Linux'ta yalnızca programın kendi büyük penceresinin üstünde kalır.
+
+| Tuş | Penceredeki işi |
+| --- | --- |
+| Yukarı, Aşağı veya `K`, `J` | Şerit seçer |
+| `Enter` | Seçili şeridi açar ve kapatır |
+| Sol, Sağ | Sıralamayı değiştirir: durum, bellek, CPU, süre, son hareket, klasör |
 | `R` | Sırayı ters çevirir |
+| `F`, `A`, `D` | Duruma, programa, seçili klasöre göre süzer |
+| `Esc` | Bütün filtreleri kaldırır |
+| `Z` | Zaman aralığını değiştirir: 30 dakika, 2, 8 ve 24 saat |
 | `G` | Klasöre göre gruplar |
-| `T` | Temayı değiştirir: sistem, açık, koyu |
-| `/` veya `Cmd+F`, `Ctrl+F` | Aramaya geçer. `Enter` listeye döner, `Esc` aramayı temizler. |
-| `Tab`, `Enter` | Düğmeler ve sütun başlıkları arasında gezer, seçer |
-| `Cmd+Q` veya `Ctrl+Q` | Çıkar. Pencere kapanınca da program biter. |
+| `C`, `O` | Seçili klasörün yolunu kopyalar, klasörü dosya yöneticisinde (macOS'ta Finder) gösterir |
+| `E` | Görünen ajanları CSV olarak kaydeder |
+| `M` | Mini pencereyi açar ve kapatır |
+| `T` | Temayı değiştirir: koyu, sistem, açık |
+| `/` veya `Cmd+F`, `Ctrl+F` | Aramaya geçer. `Enter` şeritlere döner, `Esc` aramayı temizler. Seçme, kopyalama, kesme ve yapıştırma çalışır. |
+| `Tab`, `Enter` | Düğmeler arasında gezer, seçer |
+| `Cmd+Q` veya `Ctrl+Q` | Çıkar. Son pencere kapanınca da program biter. |
+
+## Ayarlar
+
+Ayar dosyası isteğe bağlıdır, program onu yalnızca okur: `$XDG_CONFIG_HOME/belfry-agents/settings.json`, yoksa `~/.config/belfry-agents/settings.json` (macOS'ta da). Bütün alanlar isteğe bağlıdır. Yanlış yazılmış bir alan sessizce atlanmaz, program hatayı söyleyip durur.
+
+```json
+{
+  "currency": "USD",
+  "prices_per_million_tokens": {
+    "model-adi": { "input": 1.0, "cached": 0.1, "output": 5.0 }
+  },
+  "alerts": { "idle_minutes": 30, "session_tokens": 5000000, "notifications": true }
+}
+```
+
+- **Fiyatlar.** Programda hazır fiyat yoktur, örnekteki sayılar uydurmadır. Ad, modelin tam adı veya başı olabilir; en uzun eşleşme kullanılır. Kullanılan bir modelin fiyatı yoksa tutarın yanına `+` konur, yani gerçek tutar daha yüksektir.
+- **Uyarılar.** Bellek uyarısı `--warn-percent` ile her zaman açıktır. `idle_minutes` uzun süre sessiz kalan, `session_tokens` bu kadar token'a ulaşan oturumlar için uyarır. Uyarılar canlı ekranın ilk satırında ve pencerede görünür. `notifications` açılırsa pencere, yeni her uyarı için bir kez sistem bildirimi gönderir.
 
 ## Nasıl çalışır
 
@@ -74,6 +115,16 @@ Dosyalar artımlı okunur: her yenilemede yalnızca eklenen satırlara bakılır
 
 **Arayüzler.** Terminal ekranı, düz çıktı, JSON ve pencere aynı ölçümü kullanır. Canlı ekranda ve pencerede ölçüm ayrı bir iş parçacığında yapılır, bu yüzden büyük dosyalar okunurken arayüz donmaz. Pencere her süreç için en çok 600 ölçüm saklar ve biten süreçleri unutur.
 
+**Durum.** Çalışma ve bekleme bilgisi bir tahmindir, oturum dosyasındaki satırların saatinden ve türünden çıkarılır; mesaj metnine bakılmaz.
+- `working`: Son yanıt bitmemiş ve son bir dakikada satır yazılmış ya da CPU en az yüzde 10.
+- `waiting`: Son yanıt bitmiş ya da bir süredir hiçbir şey olmuyor. Ajan sizi veya bir izni bekliyor olabilir.
+- `idle`: 15 dakikadır satır yazılmamış ve çalıştığına dair bir işaret yok.
+- `unknown`: Oturum bilinmiyor.
+
+Zaman çizgisinde, yanıt sürerken 5 dakikaya kadar olan aralar çalışma sayılır.
+
+**Token hızı, modeller ve günler.** Yeni token, önbellekten gelmeyen girdi ile çıktının toplamıdır. Dakikadaki hız son 5 dakikanın ortalamasıdır. Model adı oturum dosyasından okunur. 7 günlük özet, son 7 günde değişen bütün oturum dosyalarından yerel takvim gününe göre hesaplanır; pencerede dakikada bir yenilenir. Program bunun için ayrıca bir dosya saklamaz.
+
 **Süreç ile oturumun eşleşmesi.** `SESSION` sütunu eşleşmenin ne kadar kesin olduğunu gösterir:
 - `exact`: Claude Code'un kendi süreç kaydı (`~/.claude/sessions/<pid>.json`) oturumu adıyla belirtiyor.
 - `by folder`: Kayıt yok. Klasörde tek süreç var ve süreç başladıktan sonra değişen tek oturum dosyası bu. Bu bir tahmindir; dar ekranda `SESSION` sütunu gizlense de belli olsun diye değerlerin sonuna `?` konur.
@@ -87,7 +138,12 @@ Dosyalar artımlı okunur: her yenilemede yalnızca eklenen satırlara bakılır
 - `by folder` yanılabilir: aynı klasörde kısa süre önce kapanmış başka bir oturumun dosyası tek adaysa o gösterilir.
 - Codex'te süreç kaydı kullanılmadığı için aynı klasörde birden fazla Codex süreci veya etkin dosya varsa sonuç `unknown` olur. Codex'in alt ajanları da ayrı dosya yazabildiği için buna yol açabilir.
 - Codex'in alt ajanlarının payı ayrılamaz, bu yüzden `SUBAGENTS` Codex'te `unknown` olur. Codex'in sıkıştırılmış (`.jsonl.zst`) dosyaları sayılmaz.
-- Arama alanında imleç hep sondadır; metnin ortası düzenlenemez, seçim yapılamaz.
+- Durum bir tahmindir. İzin bekleyen bir ajan ilk bir dakika `working` görünür; uzun süren ama CPU kullanmayan bir komut `waiting` görünebilir. Codex durumu yalnızca uydurma dosyalarla denendi.
+- Tutar bir tahmindir. Önbelleğe yazılan girdi, girdi fiyatıyla hesaplanır; indirimler ve abonelikler hesaba katılmaz.
+- Eski oturum dosyaları silinmişse 7 günlük özette o kullanım eksik kalır. Çok sayıda dosya varsa ilk hesap zaman alır. Codex'te dallanan oturumlar aynı kullanımı iki dosyada taşıyorsa iki kez sayılabilir.
+- Terminal ekranında zaman çizgisi, tutar ve model yoktur; bunlar pencerede, `--csv` ve `--json` çıktısındadır (tutar JSON'da yoktur).
+- Sistem bildirimleri, klasörü dosya yöneticisinde gösterme ve CSV kaydetme penceresi denenmedi, çünkü deneme ortamında masaüstü hizmetleri yoktu. macOS bildirimleri yalnızca uygulama paketinden (`.app`) kabul ettiği için `cargo` ile kurulan programda görünmeyebilir. Dosya penceresi açılamazsa program `--csv` seçeneğini önerir.
+- Arama alanında imleç kelime kelime ilerletilemez, geri alma yoktur.
 - Penceredeki CPU ve bellek geçmişi program açıkken birikir, kaydedilmez.
 - Pencere Linux'ta X11 ile (Xvfb) denendi. Wayland'da ve gerçek ekran kartıyla denenmedi. X sunucusuna bağlanılamazsa GPUI programı hata iletisiyle sonlandırır.
 - Token sayıları oturum dosyasının tamamına aittir. Sürdürülen bir oturumda sürecin başlamasından önceki kullanım da görünür.

@@ -32,3 +32,16 @@ fn folder_and_text_find_agents() {
     filter.set_text("  WORK/a ");
     assert_eq!((matching(&filter), filter.is_active()), (vec![42], true));
 }
+
+#[test]
+fn a_folder_below_home_is_found_by_its_short_and_its_full_path() {
+    let home = std::env::home_dir().unwrap();
+    let snapshot = snapshot();
+    let mut row = snapshot.rows[0].clone();
+    row.agent.folder = Some(home.join("invented"));
+    for text in ["~/invented".to_owned(), home.join("invented").display().to_string()] {
+        let mut filter = Filter::default();
+        filter.set_text(&text);
+        assert!(filter.matches(&row, snapshot.taken_at), "{text}");
+    }
+}

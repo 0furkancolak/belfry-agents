@@ -1,58 +1,74 @@
 //! Icons from Lucide, built into the program. Their licence is in `assets/icons/LICENSE`.
 
-use gpui::{Hsla, Pixels, Svg, prelude::*, svg};
+use std::time::Duration;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Icon {
-    Activity,
-    ArrowDown,
-    ArrowUp,
-    Bot,
-    CircleCheck,
-    CircleQuestion,
-    CircleSlash,
-    CircleX,
-    Coins,
-    Cpu,
-    FolderTree,
-    Loader,
-    Memory,
-    Monitor,
-    Moon,
-    Search,
-    SearchX,
-    Sun,
-    TriangleAlert,
-    X,
+use gpui::{Hsla, Pixels, Svg, TimedTransformation, Transformation, prelude::*, svg};
+
+const PULSE_TIME: Duration = Duration::from_millis(1400);
+const PULSE_WEAKEST: f32 = 0.35;
+/// Enough for a slow pulse, and much cheaper than the full rate of the screen.
+const PULSE_FRAMES_PER_SECOND: f32 = 12.0;
+
+macro_rules! icons {
+    ($($name:ident => $file:literal),* $(,)?) => {
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub enum Icon {
+            $($name),*
+        }
+
+        impl Icon {
+            fn source(self) -> &'static [u8] {
+                match self {
+                    $(Self::$name => include_bytes!(concat!("../../assets/icons/", $file, ".svg"))),*
+                }
+            }
+        }
+    };
+}
+
+icons! {
+    Activity => "activity",
+    ArrowDown => "arrow-down",
+    ArrowUp => "arrow-up",
+    Calendar => "calendar-days",
+    ChevronDown => "chevron-down",
+    ChevronRight => "chevron-right",
+    CircleCheck => "circle-check",
+    CircleQuestion => "circle-question-mark",
+    CircleSlash => "circle-slash",
+    CircleX => "circle-x",
+    Copy => "copy",
+    Export => "file-down",
+    FolderOpen => "folder-open",
+    FolderTree => "folder-tree",
+    Funnel => "funnel",
+    Hourglass => "hourglass",
+    LargeWindow => "maximize-2",
+    Loader => "loader",
+    MiniWindow => "picture-in-picture-2",
+    Monitor => "monitor",
+    Moon => "moon",
+    Pause => "circle-pause",
+    Radar => "radar",
+    Search => "search",
+    SearchX => "search-x",
+    Sort => "arrow-up-down",
+    Sun => "sun",
+    TriangleAlert => "triangle-alert",
+    X => "x",
 }
 
 impl Icon {
-    fn source(self) -> &'static [u8] {
-        match self {
-            Self::Activity => include_bytes!("../../assets/icons/activity.svg"),
-            Self::ArrowDown => include_bytes!("../../assets/icons/arrow-down.svg"),
-            Self::ArrowUp => include_bytes!("../../assets/icons/arrow-up.svg"),
-            Self::Bot => include_bytes!("../../assets/icons/bot.svg"),
-            Self::CircleCheck => include_bytes!("../../assets/icons/circle-check.svg"),
-            Self::CircleQuestion => include_bytes!("../../assets/icons/circle-question-mark.svg"),
-            Self::CircleSlash => include_bytes!("../../assets/icons/circle-slash.svg"),
-            Self::CircleX => include_bytes!("../../assets/icons/circle-x.svg"),
-            Self::Coins => include_bytes!("../../assets/icons/coins.svg"),
-            Self::Cpu => include_bytes!("../../assets/icons/cpu.svg"),
-            Self::FolderTree => include_bytes!("../../assets/icons/folder-tree.svg"),
-            Self::Loader => include_bytes!("../../assets/icons/loader.svg"),
-            Self::Memory => include_bytes!("../../assets/icons/memory-stick.svg"),
-            Self::Monitor => include_bytes!("../../assets/icons/monitor.svg"),
-            Self::Moon => include_bytes!("../../assets/icons/moon.svg"),
-            Self::Search => include_bytes!("../../assets/icons/search.svg"),
-            Self::SearchX => include_bytes!("../../assets/icons/search-x.svg"),
-            Self::Sun => include_bytes!("../../assets/icons/sun.svg"),
-            Self::TriangleAlert => include_bytes!("../../assets/icons/triangle-alert.svg"),
-            Self::X => include_bytes!("../../assets/icons/x.svg"),
-        }
-    }
-
     pub fn draw(self, size: Pixels, color: Hsla) -> Svg {
         svg().data(self.source()).flex_none().size(size).text_color(color)
+    }
+
+    /// Stands still when the system asks for less motion.
+    pub fn draw_pulsing(self, size: Pixels, color: Hsla) -> Svg {
+        let pulse = TimedTransformation::new(PULSE_TIME)
+            .to(Transformation::alpha(PULSE_WEAKEST))
+            .alternate()
+            .with_max_fps(PULSE_FRAMES_PER_SECOND);
+        self.draw(size, color).with_timed_transformation(pulse)
     }
 }

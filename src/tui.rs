@@ -166,7 +166,7 @@ impl View {
             Action::ReverseOrder => self.sort_by(self.order.column),
             Action::StartSearch => self.input = Input::Search,
             Action::ShowNextStatus => {
-                self.filter.status = next_status(self.filter.status);
+                self.filter.status = Status::after(self.filter.status);
                 self.arrange();
             }
             Action::Nothing => {}
@@ -321,13 +321,6 @@ fn neighbour(column: Column, step: Step) -> Column {
         Step::Next => (position + 1) % count,
         Step::Previous => (position + count - 1) % count,
     }]
-}
-
-/// All, then each status, then all again.
-fn next_status(shown: Option<Status>) -> Option<Status> {
-    let Some(shown) = shown else { return Some(Status::ALL[0]) };
-    let position = Status::ALL.iter().position(|status| *status == shown)?;
-    Status::ALL.get(position + 1).copied()
 }
 
 fn total_style(snapshot: &Snapshot, warn_percent: u64) -> Style {

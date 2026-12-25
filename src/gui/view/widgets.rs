@@ -1,12 +1,14 @@
 //! Small parts used all over the window.
 
 use gpui::{
-    AnyView, App, Div, FontWeight, Hsla, SharedString, Stateful, Window, div, prelude::*, px, relative,
+    AnyView, App, Div, FontWeight, Hsla, Pixels, SharedString, Stateful, Window, div, prelude::*, px,
+    relative,
 };
 
 use super::{BODY_SIZE, LINE_HEIGHT, Look, SECTION_SIZE, SMALL_SIZE};
 use crate::gui::icons::Icon;
 use crate::gui::theme::Theme;
+use crate::status::Status;
 
 const BADGE_OPACITY: f32 = 0.12;
 
@@ -70,6 +72,25 @@ pub fn button(
         .focus_visible(|style| style.border_color(theme.accent))
         .child(icon(picture, color))
         .children(label)
+}
+
+/// Status colours alone would not be readable for everybody, so there is always an icon and a word too.
+pub fn status_color(status: Status, theme: Theme) -> Hsla {
+    match status {
+        Status::Working => theme.working,
+        Status::Waiting => theme.waiting,
+        Status::Idle | Status::Unknown => theme.idle,
+    }
+}
+
+pub fn status_icon(status: Status, size: Pixels, theme: Theme) -> gpui::Svg {
+    let color = status_color(status, theme);
+    match status {
+        Status::Working => Icon::Activity.draw_pulsing(size, color),
+        Status::Waiting => Icon::Hourglass.draw(size, color),
+        Status::Idle => Icon::Pause.draw(size, color),
+        Status::Unknown => Icon::CircleQuestion.draw(size, color),
+    }
 }
 
 /// The key that does the same as the control next to it.

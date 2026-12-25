@@ -6,14 +6,18 @@ mod tests;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use super::columns::Column;
 use super::history::{History, Sample};
-use super::sort::SortOrder;
-use crate::format;
+use super::timeline::{Axis, TimeRange};
+use crate::agents::Tool;
+use crate::filter::Filter;
 use crate::groups::{self, FolderGroup};
 use crate::monitor::{Row, Snapshot};
-use crate::selection;
-use crate::table::{MemoryLevel, memory_level, tool_name};
+use crate::selection::{self, Step};
+use crate::sessions::usage::Usage;
+use crate::settings::Settings;
+use crate::sort::SortOrder;
+use crate::status::Status;
+use crate::table::{Column, MemoryLevel, memory_level};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Grouping {
@@ -39,13 +43,14 @@ impl ThemeChoice {
     }
 }
 
+/// Whether the selected lane shows its details.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Step {
-    Previous,
-    Next,
+pub enum Expansion {
+    Closed,
+    Open,
 }
 
-/// One line of the table body.
+/// One line of the list.
 #[derive(Debug, PartialEq)]
 pub enum Line<'a> {
     Folder(FolderGroup),
@@ -60,8 +65,12 @@ pub struct WindowState {
     history: History,
     order: SortOrder,
     grouping: Grouping,
-    /// Lower case. Empty shows every agent.
-    filter: String,
+    filter: Filter,
+    pub range: TimeRange,
+    pub expansion: Expansion,
+    pub settings: Settings,
+    /// `None` until the first reading is done.
+    pub usage: Option<Usage>,
     /// Position in the rows of the snapshot, which are kept in display order.
     selected: Option<usize>,
 }
@@ -76,7 +85,11 @@ impl WindowState {
             history: History::default(),
             order: SortOrder::default(),
             grouping: Grouping::None,
-            filter: String::new(),
+            filter: Filter::default(),
+            range: TimeRange::TwoHours,
+            expansion: Expansion::Closed,
+            settings: Settings::default(),
+            usage: None,
             selected: None,
         }
     }
@@ -133,10 +146,79 @@ impl WindowState {
         self.selected = Some(shown[next]);
     }
 
-    /// Shows only the agents whose name, folder or process ID contains the text.
+    /// Searches: shows only the agents whose name, folder or process ID contains the text.
     pub fn set_filter(&mut self, text: &str) {
-        self.filter = text.trim().to_lowercase();
+        self.filter.set_text(text);
         self.select_a_shown_agent();
+    }
+
+    pub fn filter(&self) -> &Filter {
+        &self.filter
+    }
+
+    pub fn change_filter(&mut self, change: impl FnOnce(&mut Filter)) {
+        change(&mut self.filter);
+        self.select_a_shown_agent();
+    }
+
+    /// Choosing the same status again shows every agent.
+    pub fn toggle_status(&mut self, status: Status) {
+        self.change_filter(|filter| filter.status = (filter.status != Some(status)).then_some(status));
+    }
+
+    pub fn show_next_status(&mut self) {
+        self.change_filter(|filter| filter.status = Status::after(filter.status));
+    }
+
+    pub fn show_next_tool(&mut self) {
+        self.change_filter(|filter| {
+            filter.tool = match filter.tool {
+                None => Some(Tool::Claude),
+                Some(Tool::Claude) => Some(Tool::Codex),
+                Some(Tool::Codex) => None,
+            }
+        });
+    }
+
+    /// Shows only the folder of the selected agent, or every folder again.
+    pub fn toggle_folder(&mut self) {
+        let folder = self.selected_row().and_then(|row| row.agent.folder.clone());
+        self.change_filter(|filter| filter.folder = if filter.folder.is_some() { None } else { folder });
+    }
+
+    /// Opens the lane, or closes it when it is open already.
+    pub fn activate(&mut self, index: usize) {
+        if self.selected == Some(index) {
+            self.toggle_expansion();
+        } else {
+            self.select(index);
+            self.expansion = Expansion::Open;
+        }
+    }
+
+    pub fn toggle_expansion(&mut self) {
+        self.expansion = match self.expansion {
+            Expansion::Closed => Expansion::Open,
+            Expansion::Open => Expansion::Closed,
+        };
+    }
+
+    pub fn status_of(&self, row: &Row) -> Status {
+        self.snapshot.as_ref().map_or(Status::Unknown, |snapshot| Status::of(row, snapshot.taken_at))
+    }
+
+    /// Over all agents, whatever the filter.
+    pub fn count(&self, status: Status) -> usize {
+        self.rows().iter().filter(|row| self.status_of(row) == status).count()
+    }
+
+    pub fn axis(&self) -> Option<Axis> {
+        Some(Axis { range: self.range, now: self.snapshot.as_ref()?.taken_at })
+    }
+
+    /// With only the agents that the filter lets through.
+    pub fn shown_snapshot(&self) -> Option<Snapshot> {
+        Some(Snapshot { rows: self.shown_rows(), ..self.snapshot.clone()? })
     }
 
     pub fn sort_by(&mut self, column: Column) {
@@ -185,12 +267,7 @@ impl WindowState {
     }
 
     fn is_shown(&self, row: &Row) -> bool {
-        let agent = &row.agent;
-        let home = std::env::home_dir();
-        let folder = agent.folder.as_ref().map(|path| format::folder(path, home.as_deref()).to_lowercase());
-        tool_name(agent.tool).contains(&self.filter)
-            || agent.pid.to_string().contains(&self.filter)
-            || folder.is_some_and(|folder| folder.contains(&self.filter))
+        self.snapshot.as_ref().is_some_and(|snapshot| self.filter.matches(row, snapshot.taken_at))
     }
 
     fn shown_indices(&self) -> Vec<usize> {
@@ -218,7 +295,7 @@ impl WindowState {
 
     /// The selection stays on its process. The first agent is selected until the user chooses one.
     fn replace_rows(&mut self, mut snapshot: Snapshot) {
-        self.order.sort(&mut snapshot.rows);
+        self.order.sort(&mut snapshot.rows, snapshot.taken_at);
         if self.grouping == Grouping::ByFolder {
             snapshot.rows = keep_folders_together(snapshot.rows);
         }

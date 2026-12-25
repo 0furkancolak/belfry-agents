@@ -15,9 +15,11 @@ pub struct Theme {
     pub border: Hsla,
     pub text: Hsla,
     pub secondary_text: Hsla,
+    /// Tokens, and what can be operated.
     pub accent: Hsla,
-    pub success: Hsla,
-    pub warning: Hsla,
+    pub working: Hsla,
+    pub waiting: Hsla,
+    pub idle: Hsla,
     pub error: Hsla,
 }
 
@@ -45,29 +47,31 @@ impl Theme {
 
     fn light() -> Self {
         Self {
-            background: rgb(0xf7f8fa).into(),
+            background: rgb(0xeef2f9).into(),
             surface: rgb(0xffffff).into(),
-            border: rgb(0xe4e7ec).into(),
-            text: rgb(0x1a1d23).into(),
-            secondary_text: rgb(0x667085).into(),
-            accent: rgb(0x3b6ff5).into(),
-            success: rgb(0x16a34a).into(),
-            warning: rgb(0xd97706).into(),
-            error: rgb(0xdc2626).into(),
+            border: rgb(0xd5ddec).into(),
+            text: rgb(0x0f1b33).into(),
+            secondary_text: rgb(0x53627f).into(),
+            accent: rgb(0x2f6bd8).into(),
+            working: rgb(0x0a7a5d).into(),
+            waiting: rgb(0xc93a22).into(),
+            idle: rgb(0x66758f).into(),
+            error: rgb(0xc0262d).into(),
         }
     }
 
     fn dark() -> Self {
         Self {
-            background: rgb(0x15171c).into(),
-            surface: rgb(0x1d2027).into(),
-            border: rgb(0x2c313b).into(),
-            text: rgb(0xe8eaed).into(),
-            secondary_text: rgb(0x98a1b0).into(),
-            accent: rgb(0x6c93ff).into(),
-            success: rgb(0x4ade80).into(),
-            warning: rgb(0xfbbf24).into(),
-            error: rgb(0xf87171).into(),
+            background: rgb(0x0b1220).into(),
+            surface: rgb(0x111a2e).into(),
+            border: rgb(0x22304f).into(),
+            text: rgb(0xe6ecf7).into(),
+            secondary_text: rgb(0x93a2c0).into(),
+            accent: rgb(0x6aa5ff).into(),
+            working: rgb(0x2fd3a5).into(),
+            waiting: rgb(0xff8a75).into(),
+            idle: rgb(0x7587a8).into(),
+            error: rgb(0xff6b6b).into(),
         }
     }
 }

@@ -22,7 +22,7 @@ pub struct Filter {
 }
 
 impl Filter {
-    /// Searches the tool, the folder as it is shown, and the process ID.
+    /// Searches the tool, the folder in its short and its full form, and the process ID.
     pub fn set_text(&mut self, text: &str) {
         self.text = text.trim().to_lowercase();
     }
@@ -41,9 +41,11 @@ impl Filter {
     fn matches_text(&self, row: &Row) -> bool {
         let agent = &row.agent;
         let home = std::env::home_dir();
-        let folder = agent.folder.as_ref().map(|path| format::folder(path, home.as_deref()).to_lowercase());
+        let has_text = |text: String| text.to_lowercase().contains(&self.text);
         tool_name(agent.tool).contains(&self.text)
             || agent.pid.to_string().contains(&self.text)
-            || folder.is_some_and(|folder| folder.contains(&self.text))
+            || agent.folder.as_ref().is_some_and(|folder| {
+                has_text(format::folder(folder, home.as_deref())) || has_text(folder.display().to_string())
+            })
     }
 }

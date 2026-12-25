@@ -36,6 +36,13 @@ impl Status {
         }
     }
 
+    /// The next filter: all, then each status, then all again.
+    pub fn after(shown: Option<Self>) -> Option<Self> {
+        let Some(shown) = shown else { return Some(Self::ALL[0]) };
+        let position = Self::ALL.iter().position(|status| *status == shown)?;
+        Self::ALL.get(position + 1).copied()
+    }
+
     pub fn of(row: &Row, now: SystemTime) -> Self {
         let Some(silence) = silence(row, now) else { return Self::Unknown };
         let turn = row.session.as_ref().and_then(|session| session.activity.turn);
