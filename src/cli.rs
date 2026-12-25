@@ -67,7 +67,7 @@ impl Default for Options {
     }
 }
 
-pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Command, String> {
+pub fn parse(arguments: impl IntoIterator<Item = OsString>, default_mode: Mode) -> Result<Command, String> {
     let mut arguments = arguments.into_iter();
     let mut options = Options::default();
     let mut modes = Vec::new();
@@ -97,18 +97,18 @@ pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Command, S
             _ => return Err(format!("unknown argument {argument:?}")),
         }
     }
-    options.mode = choose_mode(modes)?;
+    options.mode = choose_mode(modes, default_mode)?;
     Ok(Command::Watch(options))
 }
 
 /// `--once` only says how often, so it goes together with the other printed reports.
-fn choose_mode(mut modes: Vec<Mode>) -> Result<Mode, String> {
+fn choose_mode(mut modes: Vec<Mode>, default_mode: Mode) -> Result<Mode, String> {
     modes.dedup();
     if modes.iter().any(|mode| matches!(mode, Mode::Once(report) if *report != Report::Agents)) {
         modes.retain(|mode| *mode != Mode::Once(Report::Agents));
     }
     match modes[..] {
-        [] => Ok(Mode::Live),
+        [] => Ok(default_mode),
         [mode] => Ok(mode),
         _ => {
             Err("--once, --by-folder, --json, --csv, --usage and --gui ask for different outputs".to_owned())

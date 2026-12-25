@@ -94,14 +94,18 @@ actions!(
     ]
 );
 
-pub fn run(monitor: Monitor, options: &Options, settings: Settings) -> io::Result<()> {
+pub fn run(monitor: Monitor, options: &Options, settings: io::Result<Settings>) -> io::Result<()> {
     if !platform::has_display() {
         return Err(io::Error::other("cannot open a window: DISPLAY and WAYLAND_DISPLAY are not set"));
     }
     let snapshots = monitor::watch(monitor, options.interval);
     let usage = watch_usage(SessionHomes::from_environment());
     let mut state = WindowState::new(options.warn_percent, options.interval);
-    state.settings = settings;
+    match settings {
+        Ok(settings) => state.settings = settings,
+        // After a double click nobody would see the message on standard error.
+        Err(error) => state.settings_problem = Some(error.to_string()),
+    }
     state.sort_by(Column::Status);
     state.theme = ThemeChoice::Dark;
     let failure = Rc::new(RefCell::new(None));

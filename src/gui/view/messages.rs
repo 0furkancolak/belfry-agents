@@ -55,6 +55,23 @@ pub fn alerts(alerts: &[Alert], look: &Look) -> impl IntoElement + use<> {
         })
 }
 
+pub fn settings_problem(problem: &str, look: &Look) -> impl IntoElement + use<> {
+    let text = format!("The settings are not used. {problem}");
+    div()
+        .id("settings-problem")
+        .flex_none()
+        .px(MARGIN)
+        .py_2()
+        .flex()
+        .items_center()
+        .gap_2()
+        .rounded(px(8.0))
+        .bg(look.theme.error.opacity(BANNER_OPACITY))
+        .explained(text.clone(), look)
+        .child(widgets::icon(Icon::CircleX, look.theme.error))
+        .child(div().min_w(px(0.0)).truncate().child(text))
+}
+
 pub fn stopped_banner(look: &Look) -> impl IntoElement {
     let theme = look.theme;
     widgets::card(look)

@@ -280,6 +280,12 @@ impl MonitorView {
             .gap_3()
             .child(header::render(&self.state, snapshot, look, cx))
             .when(is_stopped, |content| content.child(messages::stopped_banner(look)))
+            .children(
+                self.state
+                    .settings_problem
+                    .as_deref()
+                    .map(|problem| messages::settings_problem(problem, look)),
+            )
             .when(!alerts.is_empty(), |content| content.child(messages::alerts(&alerts, look)))
             .child(controls::render(self, look, window, cx))
             .child(if snapshot.rows.is_empty() {

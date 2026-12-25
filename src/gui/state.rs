@@ -69,6 +69,8 @@ pub struct WindowState {
     pub range: TimeRange,
     pub expansion: Expansion,
     pub settings: Settings,
+    /// Why the settings file could not be used.
+    pub settings_problem: Option<String>,
     /// `None` until the first reading is done.
     pub usage: Option<Usage>,
     /// Position in the rows of the snapshot, which are kept in display order.
@@ -89,6 +91,7 @@ impl WindowState {
             range: TimeRange::TwoHours,
             expansion: Expansion::Closed,
             settings: Settings::default(),
+            settings_problem: None,
             usage: None,
             selected: None,
         }

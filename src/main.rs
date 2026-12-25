@@ -1,5 +1,6 @@
 mod agents;
 mod alerts;
+mod bundle;
 mod cli;
 mod cost;
 mod csv;
@@ -32,7 +33,7 @@ use sessions::SessionHomes;
 use settings::Settings;
 
 fn main() -> ExitCode {
-    let command = match cli::parse(std::env::args_os().skip(1)) {
+    let command = match cli::parse(std::env::args_os().skip(1), default_mode()) {
         Ok(command) => command,
         Err(message) => {
             eprintln!("belfry-agents: {message}, see --help");
@@ -45,6 +46,14 @@ fn main() -> ExitCode {
             eprintln!("belfry-agents: {error}");
             ExitCode::FAILURE
         }
+    }
+}
+
+/// What happens without an argument that chooses the output.
+fn default_mode() -> Mode {
+    match std::env::current_exe() {
+        Ok(program) if bundle::contains(&program) => Mode::Window,
+        _ => Mode::Live,
     }
 }
 
@@ -76,7 +85,7 @@ fn new_monitor() -> io::Result<Monitor> {
 
 #[cfg(feature = "gui")]
 fn open_window(options: &Options) -> io::Result<()> {
-    gui::run(new_monitor()?, options, Settings::load()?)
+    gui::run(new_monitor()?, options, Settings::load())
 }
 
 #[cfg(not(feature = "gui"))]

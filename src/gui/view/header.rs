@@ -15,6 +15,13 @@ use crate::status::Status;
 use crate::table;
 
 const PERCENT: f32 = 100.0;
+const MEMORY_WIDTH: f32 = 116.0;
+
+/// Room for the longest usual value. A longer number must not push the status into a second line,
+/// because that would move all lanes.
+const CPU_WIDTH: f32 = 48.0;
+const TOKENS_WIDTH: f32 = 60.0;
+const COST_WIDTH: f32 = 86.0;
 
 pub fn render(
     state: &WindowState,
@@ -128,10 +135,17 @@ fn readouts(state: &WindowState, snapshot: &Snapshot, look: &Look) -> Div {
         .gap_x_4()
         .gap_y_2()
         .child(memory(state, snapshot, look))
-        .child(readout("cpu", "CPU", format!("{:.0}%", totals.cpu_percent), "100% is one core.", look))
-        .child(readout("rate", "Tokens/min", rate, RATE_EXPLANATION, look))
-        .child(readout("tokens", "Tokens", table::or_unknown(tokens), known, look))
-        .children(cost.map(|cost| readout("cost", "Cost, about", cost, COST_EXPLANATION, look)))
+        .child(
+            readout("cpu", "CPU", format!("{:.0}%", totals.cpu_percent), "100% is one core.", look)
+                .min_w(px(CPU_WIDTH)),
+        )
+        .child(readout("rate", "Tokens/min", rate, RATE_EXPLANATION, look).min_w(px(TOKENS_WIDTH)))
+        .child(readout("tokens", "Tokens", table::or_unknown(tokens), known, look).min_w(px(TOKENS_WIDTH)))
+        .children(
+            cost.map(|cost| {
+                readout("cost", "Cost, about", cost, COST_EXPLANATION, look).min_w(px(COST_WIDTH))
+            }),
+        )
 }
 
 const RATE_EXPLANATION: &str = "New input and output over the last 5 minutes. Cached input is not counted.";
@@ -178,7 +192,7 @@ fn memory(state: &WindowState, snapshot: &Snapshot, look: &Look) -> impl IntoEle
     div()
         .id("memory")
         .flex_none()
-        .w(px(136.0))
+        .w(px(MEMORY_WIDTH))
         .flex()
         .flex_col()
         .explained(explanation, look)

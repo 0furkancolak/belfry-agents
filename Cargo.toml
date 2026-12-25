@@ -8,6 +8,8 @@ repository = "https://github.com/0furkancolak/belfry-agents"
 readme = "README.md"
 publish = false
 description = "Shows memory, CPU, running time and token totals of running Claude Code and Codex processes"
+keywords = ["monitor", "tui", "agents", "tokens", "terminal"]
+categories = ["command-line-utilities", "development-tools"]
 
 [features]
 # The window. It needs a newer Rust and many more dependencies, so it is off by default.

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=belfry-agents
+Comment=Shows running Claude Code and Codex processes
+Comment[tr]=Açık Claude Code ve Codex süreçlerini gösterir
+Exec=belfry-agents --gui
+Icon=belfry-agents
+Terminal=false
+Categories=System;Monitor;
+StartupWMClass=belfry-agents

@@ -1,10 +1,30 @@
 # belfry-agents
 
+<img src="assets/logo/logo.svg" alt="belfry-agents logosu: içinde çan görünen bir çan kulesi" width="128">
+
+[English](README.en.md)
+
 Bilgisayarda açık olan Claude Code ve Codex süreçlerini gösterir: hangisi çalışıyor, hangisi sizi bekliyor olabilir, ne kadar bellek, CPU ve token kullanıyor. Yalnızca okur. Mesaj içeriğini göstermez ve saklamaz, oturumları durdurmaz.
 
 ![belfry-agents penceresi, koyu tema, uydurma verilerle](docs/ekran-koyu.png)
 
 ![belfry-agents penceresi, açık tema, uydurma verilerle](docs/ekran.png)
+
+## Kurulum
+
+Hazır paketler, yayımlandıklarında [Releases](https://github.com/0furkancolak/belfry-agents/releases) sayfasında bulunur: Apple Silicon Mac için `.zip`, 64 bit Linux için `.tar.gz`.
+
+- **macOS 13 ve üstü.** Paketteki `belfry-agents.app` Applications klasörüne taşınıp çift tıklanınca pencere açılır. Terminal için aynı paketteki `belfry-agents` programı kullanılabilir. Paket Apple tarafından onaylanmamışsa macOS ilk açılışı engeller; System Settings → Privacy & Security altından izin verebilirsiniz.
+- **Linux.** Paketteki program `libxkbcommon-x11-0` paketini ister (Debian ve Ubuntu adı), pencere için ayrıca `libvulkan1 mesa-vulkan-drivers` ve bir yazı tipi. Uygulama menüsüne eklemek için, paketin klasöründe:
+
+  ```sh
+  install -Dm755 belfry-agents ~/.local/bin/belfry-agents
+  install -Dm644 belfry-agents.desktop ~/.local/share/applications/belfry-agents.desktop
+  install -Dm644 belfry-agents.svg ~/.local/share/icons/hicolor/scalable/apps/belfry-agents.svg
+  ```
+
+  `~/.local/bin`, oturumunuzun `PATH` değişkeninde olmalıdır.
+- **Kaynaktan.** `cargo install --path . --locked --features gui`, penceresiz sürüm için `--features gui` olmadan. Paketi `packaging/package.sh` üretir.
 
 ## Çalıştırma
 
@@ -20,7 +40,7 @@ cargo run --release -- --usage                  # son 7 günün token özetini y
 cargo run --release --features gui -- --gui     # pencereyi açar
 ```
 
-Pencere, varsayılanda kapalı olan `gui` özelliğiyle derlenir. Kurmak için `cargo install --path . --locked --features gui` kullanılabilir. Debian ve Ubuntu'da şu paketler gerekir: `libvulkan1 mesa-vulkan-drivers libfontconfig1-dev libxkbcommon-x11-dev libwayland-dev`.
+Pencere, varsayılanda kapalı olan `gui` özelliğiyle derlenir. Debian ve Ubuntu'da şu paketler gerekir: `libvulkan1 mesa-vulkan-drivers libfontconfig1-dev libxkbcommon-x11-dev libwayland-dev`.
 
 Örnek çıktı (yollar ve sayılar uydurmadır):
 
@@ -85,7 +105,7 @@ Pencere daralınca düğmelerin yazıları kalkar ve şerit adın altına iner. 
 
 ## Ayarlar
 
-Ayar dosyası isteğe bağlıdır, program onu yalnızca okur: `$XDG_CONFIG_HOME/belfry-agents/settings.json`, yoksa `~/.config/belfry-agents/settings.json` (macOS'ta da). Bütün alanlar isteğe bağlıdır. Yanlış yazılmış bir alan sessizce atlanmaz, program hatayı söyleyip durur.
+Ayar dosyası isteğe bağlıdır, program onu yalnızca okur: `$XDG_CONFIG_HOME/belfry-agents/settings.json`, yoksa `~/.config/belfry-agents/settings.json` (macOS'ta da). Bütün alanlar isteğe bağlıdır. Yanlış yazılmış bir alan sessizce atlanmaz: komutlar hatayı söyleyip durur, pencere hatayı üstte gösterir ve ayarları kullanmadan açılır.
 
 ```json
 {
@@ -125,6 +145,8 @@ Zaman çizgisinde, yanıt sürerken 5 dakikaya kadar olan aralar çalışma say�
 
 **Token hızı, modeller ve günler.** Yeni token, önbellekten gelmeyen girdi ile çıktının toplamıdır. Dakikadaki hız son 5 dakikanın ortalamasıdır. Model adı oturum dosyasından okunur. 7 günlük özet, son 7 günde değişen bütün oturum dosyalarından yerel takvim gününe göre hesaplanır; pencerede dakikada bir yenilenir. Program bunun için ayrıca bir dosya saklamaz.
 
+**Çift tıklama.** Program bir macOS uygulama paketinin içinden (`.app/Contents/MacOS/`) çalıştırılırsa ve çıktı seçeneği verilmezse terminal ekranı yerine pencereyi açar.
+
 **Süreç ile oturumun eşleşmesi.** `SESSION` sütunu eşleşmenin ne kadar kesin olduğunu gösterir:
 - `exact`: Claude Code'un kendi süreç kaydı (`~/.claude/sessions/<pid>.json`) oturumu adıyla belirtiyor.
 - `by folder`: Kayıt yok. Klasörde tek süreç var ve süreç başladıktan sonra değişen tek oturum dosyası bu. Bu bir tahmindir; dar ekranda `SESSION` sütunu gizlense de belli olsun diye değerlerin sonuna `?` konur.
@@ -132,7 +154,7 @@ Zaman çizgisinde, yanıt sürerken 5 dakikaya kadar olan aralar çalışma say�
 
 ## Sınırlar
 
-- **macOS'ta denenmedi.** Terminal sürümü `aarch64-apple-darwin` hedefi için `cargo clippy` kontrolünden geçti, ama bir Mac'te bağlanmadı ve çalıştırılmadı. Pencerenin macOS derlemesi hiç denetlenmedi.
+- **macOS'ta denenmedi.** Terminal sürümü `aarch64-apple-darwin` hedefi için `cargo clippy` kontrolünden geçti, ama bir Mac'te bağlanmadı ve çalıştırılmadı. Pencerenin macOS derlemesi hiç denetlenmedi. Uygulama paketi (`.app`), simgesi, imzası ve çift tıklama da bir Mac'te denenmedi; yalnızca aynı klasör yapısından argümansız açılış Linux'ta denendi.
 - **Gerçek Codex ile denenmedi.** Codex okuyucusu, herkese açık anlatımlardaki biçime göre yazıldı ve uydurma dosyalarla test edildi. Claude Code tarafı Linux'ta çalışan gerçek bir süreçle denendi.
 - Oturum dosyalarının ve süreç kaydının biçimi belgelenmemiştir. Biçim değişirse değerler `unknown` olabilir veya tanınmayan satırlar yüzünden eksik kalabilir.
 - `by folder` yanılabilir: aynı klasörde kısa süre önce kapanmış başka bir oturumun dosyası tek adaysa o gösterilir.
@@ -147,12 +169,18 @@ Zaman çizgisinde, yanıt sürerken 5 dakikaya kadar olan aralar çalışma say�
 - Penceredeki CPU ve bellek geçmişi program açıkken birikir, kaydedilmez.
 - Pencere Linux'ta X11 ile (Xvfb) denendi. Wayland'da ve gerçek ekran kartıyla denenmedi. X sunucusuna bağlanılamazsa GPUI programı hata iletisiyle sonlandırır.
 - Token sayıları oturum dosyasının tamamına aittir. Sürdürülen bir oturumda sürecin başlamasından önceki kullanım da görünür.
-- `CLAUDE_CONFIG_DIR` ve `CODEX_HOME`, izlenen sürecin değil bu programın ortamından okunur.
+- `CLAUDE_CONFIG_DIR` ve `CODEX_HOME`, izlenen sürecin değil bu programın ortamından okunur. Çift tıklamayla açılan program, kabuk ayarlarınızdaki değerleri görmez ve varsayılan klasörlere bakar.
 - Bellek, süreçlerin RSS değerlerinin toplamıdır. Ortak kullanılan sayfalar birden fazla sayılabilir.
 - Yeniden yazma; dosyanın boyu, değişme zamanı, ilk 4 KiB'ı ve okunan son 4 KiB'ı ile anlaşılır. Hem büyüyen hem de yalnızca ortası değişen bir dosya fark edilmez.
 - Başka bir adla (örneğin farklı adlı bir sembolik bağla) başlatılan ajanlar listelenmez.
 - Başka kullanıcılara ait süreçlerin klasörü okunamayabilir. Böyle satırlarda klasör `unknown` görünür.
 - Program `kill -9` ile sonlandırılırsa terminal eski haline dönmez, `reset` komutu düzeltir.
+
+## Lisans
+
+[MIT](LICENSE). Kullanılan açık kaynak kitaplıkların lisansları [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt) dosyasındadır. Güvenlik sorunları için [SECURITY.md](SECURITY.md), değişiklikler için [CHANGELOG.md](CHANGELOG.md) okunabilir.
+
+Bu proje bağımsızdır; Anthropic veya OpenAI ile bağlantısı yoktur. Claude, Anthropic'in; Codex, OpenAI'ın ürünüdür.
 
 ## Simgeler
 

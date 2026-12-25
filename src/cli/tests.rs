@@ -1,7 +1,7 @@
 use super::*;
 
 fn parse_words(line: &str) -> Result<Command, String> {
-    parse(line.split_whitespace().map(OsString::from))
+    parse(line.split_whitespace().map(OsString::from), Mode::Live)
 }
 
 #[test]
@@ -83,4 +83,14 @@ fn csv_and_usage_are_reports_of_their_own() {
     for line in ["--csv --usage", "--csv --json", "--usage --gui", "--csv=x", "--usage=7"] {
         assert!(mode_of(line).is_err(), "{line} should be rejected");
     }
+}
+
+#[test]
+fn only_arguments_that_choose_an_output_replace_the_default() {
+    let mode_of = |line: &str| match parse(line.split_whitespace().map(OsString::from), Mode::Window) {
+        Ok(Command::Watch(options)) => options.mode,
+        other => panic!("unexpected {other:?}"),
+    };
+    assert_eq!((mode_of(""), mode_of("--interval 5")), (Mode::Window, Mode::Window));
+    assert_eq!(mode_of("--once"), Mode::Once(Report::Agents));
 }

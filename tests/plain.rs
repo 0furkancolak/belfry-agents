@@ -209,3 +209,25 @@ fn explains_mistakes_in_the_settings() {
     assert!(!output.status.success() && message.contains("settings.json") && message.contains("prises"));
     assert_eq!(message.lines().count(), 1);
 }
+
+/// The surroundings of a double click on macOS. Without a display the window reports an error at once.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_bundle_opens_the_window_without_arguments() {
+    let program = std::path::Path::new(env!("CARGO_BIN_EXE_belfry-agents"));
+    let folder = tempfile::tempdir_in(program.parent().unwrap()).unwrap();
+    let program_folder = folder.path().join("belfry-agents.app/Contents/MacOS");
+    std::fs::create_dir_all(&program_folder).unwrap();
+    let bundled = program_folder.join("belfry-agents");
+    // A copy could still be open for writing in a process that another test starts just now.
+    std::fs::hard_link(program, &bundled).unwrap();
+    let run = |arguments: &[&str]| {
+        let mut command = std::process::Command::new(&bundled);
+        command.args(arguments).env_clear().env("PATH", "/usr/bin:/bin").env("HOME", folder.path());
+        command.current_dir("/").stdin(Stdio::null()).output().unwrap()
+    };
+    let output = run(&[]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(text(&output.stderr).contains("window"), "{}", text(&output.stderr));
+    assert!(run(&["--once"]).status.success());
+}
