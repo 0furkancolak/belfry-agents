@@ -23,7 +23,7 @@ mod table;
 mod tui;
 mod usage_table;
 
-use std::io::{self, IsTerminal};
+use std::io::{self, IsTerminal, Write};
 use std::process::ExitCode;
 
 use cli::{Command, Mode, Options};
@@ -43,7 +43,8 @@ fn main() -> ExitCode {
     match run(command) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("belfry-agents: {error}");
+            // Unlike `eprintln!`, this does not panic when the terminal is gone.
+            let _ = writeln!(io::stderr(), "belfry-agents: {error}");
             ExitCode::FAILURE
         }
     }

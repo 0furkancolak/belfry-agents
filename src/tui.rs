@@ -6,10 +6,11 @@ mod tests;
 use std::io;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, TryRecvError};
+use std::thread;
 use std::time::Duration;
 
-use ratatui::crossterm::event::{self, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::layout::{Alignment, Constraint, Layout};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::Text;
@@ -40,12 +41,16 @@ const FIRST_READING: &str = "Reading processes and session files...";
 pub fn run(monitor: Monitor, options: &Options, settings: Settings) -> io::Result<()> {
     let stop_requested = watch_signals()?;
     let snapshots = monitor::watch(monitor, options.interval);
-    let terminal = ratatui::try_init()?;
+    let mut terminal = ratatui::try_init()?;
     let result = View { alerts: settings.alerts, ..View::new(options.warn_percent) }.show(
-        terminal,
+        &mut terminal,
         &snapshots,
         &stop_requested,
     );
+    if terminal.show_cursor().is_err() {
+        // Its destructor would report the lost terminal on that terminal and abort the program.
+        std::mem::forget(terminal);
+    }
     ratatui::try_restore()?;
     result
 }
@@ -134,14 +139,15 @@ impl View {
 
     fn show(
         &mut self,
-        mut terminal: DefaultTerminal,
+        terminal: &mut DefaultTerminal,
         snapshots: &Receiver<Snapshot>,
         stop_requested: &AtomicBool,
     ) -> io::Result<()> {
+        let events = read_events();
         while !stop_requested.load(Ordering::Relaxed) {
             self.receive(snapshots)?;
             terminal.draw(|frame| self.draw(frame))?;
-            if let Some(key) = next_key()?
+            if let Some(key) = next_key(&events)?
                 && self.handle(key) == Flow::Quit
             {
                 break;
@@ -306,11 +312,20 @@ fn table_notes(snapshot: &Snapshot, visible_columns: usize) -> Vec<String> {
     notes
 }
 
-fn next_key() -> io::Result<Option<KeyEvent>> {
-    if !event::poll(POLL_TIME)? {
-        return Ok(None);
+/// Reads in a thread of its own, because on macOS reading from a closed terminal never returns.
+/// The thread ends with the program.
+fn read_events() -> Receiver<io::Result<Event>> {
+    let (sender, receiver) = mpsc::channel();
+    thread::spawn(move || while sender.send(event::read()).is_ok() {});
+    receiver
+}
+
+fn next_key(events: &Receiver<io::Result<Event>>) -> io::Result<Option<KeyEvent>> {
+    match events.recv_timeout(POLL_TIME) {
+        Ok(event) => Ok(event?.as_key_event()),
+        Err(RecvTimeoutError::Timeout) => Ok(None),
+        Err(RecvTimeoutError::Disconnected) => Err(io::Error::other("cannot read the keyboard")),
     }
-    Ok(event::read()?.as_key_event())
 }
 
 /// Goes round at both ends.

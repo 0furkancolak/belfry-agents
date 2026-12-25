@@ -36,12 +36,15 @@ impl LiveView {
         let size = Winsize { ws_row: 24, ws_col: 140, ws_xpixel: 0, ws_ypixel: 0 };
         let pty = openpty(&size, None).unwrap();
         let terminal = File::from(pty.slave);
-        let keyboard = File::from(pty.master);
+        // Unlike the original, a clone is not inherited by the program, which would keep its own
+        // terminal open.
+        let keyboard = File::from(pty.master).try_clone().unwrap();
         let child = home
             .monitor()
             .args(["--interval", "1"])
             .stdin(terminal.try_clone().unwrap())
             .stdout(terminal.try_clone().unwrap())
+            .stderr(terminal.try_clone().unwrap())
             .spawn()
             .unwrap();
         let output = forward_output(keyboard.try_clone().unwrap());
@@ -120,4 +123,16 @@ fn restores_the_terminal_on_signals() {
         kill(Pid::from_raw(view.child.id() as i32), signal).unwrap();
         view.assert_ends_cleanly();
     }
+}
+
+/// The other end is gone without a signal, as after a terminal application was killed.
+#[test]
+fn ends_when_the_terminal_is_gone() {
+    let mut view = LiveView::start();
+    view.wait_for_agent();
+    // The thread that forwards the output closes its copy of the terminal when nobody listens.
+    view.output = channel().1;
+    view.keyboard = File::open("/dev/null").unwrap();
+    let status = view.wait_for_exit();
+    assert!(status.code().is_some(), "the program crashed: {status}");
 }
