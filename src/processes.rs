@@ -1,10 +1,14 @@
 //! Reads the operating system's process list. `sysinfo` covers both Linux and macOS.
 
+#[cfg(test)]
+mod tests;
+
+use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::io;
 use std::time::Duration;
 
-use sysinfo::{Process, ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System, UpdateKind};
+use sysinfo::{Pid, Process, ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System, UpdateKind};
 
 use crate::agents::{CommandLine, ProcessInfo, identify};
 
@@ -30,8 +34,15 @@ impl ProcessSampler {
     }
 
     pub fn sample(&mut self) -> Vec<ProcessInfo> {
+        let earlier_cpu_times = self.cpu_times();
         self.refresh();
-        self.system.processes().values().filter(|process| is_live_process(process)).map(describe).collect()
+        let live = self.system.processes().values().filter(|process| is_live_process(process));
+        live.map(|process| describe(process, earlier_cpu_times.get(&process.pid()).copied())).collect()
+    }
+
+    fn cpu_times(&self) -> HashMap<Pid, u64> {
+        let processes = self.system.processes().iter();
+        processes.map(|(pid, process)| (*pid, process.accumulated_cpu_time())).collect()
     }
 
     fn refresh(&mut self) {
@@ -50,8 +61,13 @@ fn is_live_process(process: &Process) -> bool {
     process.thread_kind().is_none() && process.status() != ProcessStatus::Zombie
 }
 
+/// On macOS, `sysinfo` repeats the last value for a process that used no CPU since the last reading.
+fn cpu_percent(process: &Process, earlier_cpu_time: Option<u64>) -> f32 {
+    if earlier_cpu_time == Some(process.accumulated_cpu_time()) { 0.0 } else { process.cpu_usage() }
+}
+
 /// The command line can hold a prompt, so it is only used to identify the program and never kept.
-fn describe(process: &Process) -> ProcessInfo {
+fn describe(process: &Process, earlier_cpu_time: Option<u64>) -> ProcessInfo {
     let arguments: Vec<&OsStr> = process.cmd().iter().map(AsRef::as_ref).collect();
     let command = CommandLine { name: process.name(), executable: process.exe(), arguments: &arguments };
     ProcessInfo {
@@ -60,7 +76,7 @@ fn describe(process: &Process) -> ProcessInfo {
         program: identify(&command),
         folder: process.cwd().map(Into::into),
         memory_bytes: process.memory(),
-        cpu_percent: process.cpu_usage(),
+        cpu_percent: cpu_percent(process, earlier_cpu_time),
         started_at: Duration::from_secs(process.start_time()),
         running_time: Duration::from_secs(process.run_time()),
     }
