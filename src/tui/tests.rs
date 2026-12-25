@@ -96,7 +96,7 @@ fn eighty_columns_show_whole_values_and_say_what_is_hidden() {
     }
     let folder = words(&screen[2]).pop().unwrap();
     assert!(folder.starts_with('\u{2026}') && folder.ends_with("/project"));
-    assert!(screen[5].contains("3 columns hidden"));
+    assert!(screen[5].contains("4 columns hidden"));
 }
 
 #[test]
@@ -216,4 +216,71 @@ fn certain_session_is_not_marked() {
 fn help_names_every_selection_key() {
     let screen = screen_of(&mut view_with(snapshot()));
     assert!(screen[5].contains("Up/Down") && screen[5].contains("j/k"));
+}
+
+fn press(view: &mut View, code: KeyCode) -> Flow {
+    view.handle(KeyEvent::new(code, KeyModifiers::NONE))
+}
+
+fn shown_pids(view: &View) -> Vec<u32> {
+    view.snapshot.iter().flat_map(|snapshot| &snapshot.rows).map(|row| row.agent.pid).collect()
+}
+
+#[test]
+fn sorts_by_the_neighbouring_column_and_reverses() {
+    let mut view = View::new(50);
+    view.show_next(snapshot());
+    press(&mut view, KeyCode::Left);
+    assert_eq!((view.order.column, shown_pids(&view)), (Column::Pid, vec![42, 43]));
+    press(&mut view, KeyCode::Char('r'));
+    assert_eq!(shown_pids(&view), [43, 42]);
+    (0..Column::ALL.len()).for_each(|_| _ = press(&mut view, KeyCode::Char('s')));
+    assert_eq!(view.order.column, Column::Pid);
+}
+
+#[test]
+fn search_takes_command_keys_as_text_until_it_ends() {
+    let mut view = View::new(50);
+    view.show_next(snapshot());
+    press(&mut view, KeyCode::Char('/'));
+    "qodex".chars().for_each(|key| assert_eq!(press(&mut view, KeyCode::Char(key)), Flow::Continue));
+    assert!(screen_of(&mut view)[1].starts_with(NO_MATCH));
+    assert!(screen_of(&mut view)[5].starts_with("Search: qodex_"));
+    (0..5).for_each(|_| _ = press(&mut view, KeyCode::Backspace));
+    "codex".chars().for_each(|key| _ = press(&mut view, KeyCode::Char(key)));
+    press(&mut view, KeyCode::Enter);
+    assert_eq!(shown_pids(&view), [43]);
+    view.show_next(snapshot());
+    assert_eq!(shown_pids(&view), [43]);
+    assert!(screen_of(&mut view)[5].contains("1 of 2 shown"));
+    press(&mut view, KeyCode::Char('/'));
+    press(&mut view, KeyCode::Esc);
+    assert_eq!(shown_pids(&view), [42, 43]);
+    assert_eq!(press(&mut view, KeyCode::Esc), Flow::Quit);
+}
+
+#[test]
+fn ctrl_c_quits_even_during_a_search() {
+    let mut view = View::new(50);
+    press(&mut view, KeyCode::Char('/'));
+    assert_eq!(view.handle(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL)), Flow::Quit);
+}
+
+#[test]
+fn status_filter_goes_round() {
+    let mut view = View::new(50);
+    view.show_next(snapshot());
+    let mut shown = Vec::new();
+    for _ in 0..=Status::ALL.len() {
+        press(&mut view, KeyCode::Char('f'));
+        shown.push(shown_pids(&view));
+    }
+    assert_eq!(shown, [vec![], vec![42], vec![], vec![43], vec![42, 43]]);
+}
+
+#[test]
+fn alerts_follow_the_total() {
+    let mut view = view_with(snapshot());
+    view.alerts.session_tokens = Some(1);
+    assert!(screen_of(&mut view)[0].contains("! app (42): 3.4M tokens, the limit is 1"));
 }

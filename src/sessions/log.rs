@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::time::SystemTime;
 
 use super::SessionParser;
+use super::activity::ActivityLog;
 use super::claude::ClaudeParser;
 use super::codex::CodexParser;
 use super::ledger::TokenLedger;
@@ -48,6 +49,10 @@ impl SessionLog {
 
     pub fn ledger(&self) -> &TokenLedger {
         self.parser.ledger()
+    }
+
+    pub fn activity(&self) -> &ActivityLog {
+        self.parser.activity()
     }
 
     pub fn last_activity(&self) -> Option<SystemTime> {

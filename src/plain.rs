@@ -5,14 +5,21 @@ mod tests;
 
 use std::io::{self, ErrorKind, Write};
 use std::thread;
+use std::time::SystemTime;
 
+use jiff::tz::TimeZone;
 use unicode_width::UnicodeWidthStr;
 
+use crate::csv;
 use crate::folder_table::{self, FolderColumn};
 use crate::json;
 use crate::monitor::{Monitor, Snapshot};
 use crate::processes::CPU_SAMPLE_TIME;
+use crate::sessions::SessionHomes;
+use crate::sessions::usage::UsageReader;
+use crate::settings::Settings;
 use crate::table::{self, Column, Side};
+use crate::usage_table;
 
 const COLUMN_GAP: &str = "  ";
 
@@ -21,16 +28,30 @@ pub enum Report {
     Agents,
     Folders,
     Json,
+    Csv,
+    Usage,
 }
 
-pub fn print_once(mut monitor: Monitor, report: Report, warn_percent: u64) -> io::Result<()> {
+/// `Report::Usage` does not describe running agents and has its own function.
+pub fn print_once(
+    mut monitor: Monitor,
+    report: Report,
+    warn_percent: u64,
+    settings: &Settings,
+) -> io::Result<()> {
     thread::sleep(CPU_SAMPLE_TIME);
     let snapshot = monitor.snapshot();
     print(&match report {
-        Report::Agents => render_agents(&snapshot, warn_percent),
+        Report::Agents | Report::Usage => render_agents(&snapshot, warn_percent),
         Report::Folders => render_folders(&snapshot, warn_percent),
         Report::Json => json::render(&snapshot, warn_percent)?,
+        Report::Csv => csv::render(&snapshot, settings),
     })
+}
+
+pub fn print_usage(homes: SessionHomes, settings: &Settings) -> io::Result<()> {
+    let usage = UsageReader::new(homes).read(SystemTime::now(), &TimeZone::system());
+    print(&align(&usage_table::lines(&usage, settings), &usage_table::SIDES).join("\n"))
 }
 
 /// A reader that stops early, such as `head`, is not an error.

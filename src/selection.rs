@@ -2,6 +2,12 @@
 
 use crate::monitor::Row;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Step {
+    Previous,
+    Next,
+}
+
 /// Returns the new position of the selected process. If it has ended, the closest row that is still
 /// there takes over, preferring the ones below.
 pub fn follow(before: &[Row], selected: usize, after: &[Row]) -> Option<usize> {

@@ -1,5 +1,6 @@
 //! Token totals and last activity, read from the session files the agents write themselves.
 
+pub mod activity;
 mod claude;
 mod codex;
 mod files;
@@ -10,16 +11,21 @@ mod registry;
 mod tail;
 #[cfg(test)]
 pub mod tests;
+pub mod usage;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
 use crate::agents::{Agent, Tool};
+use activity::ActivityLog;
+pub use activity::{Activity, Turn};
 use files::SessionFile;
-use ledger::TokenLedger;
+pub use ledger::ModelTokens;
+use ledger::{Reply, TokenLedger};
 use log::SessionLog;
 use matching::MatchedFile;
 
@@ -34,6 +40,15 @@ pub struct TokenTotals {
 impl TokenTotals {
     pub fn sum(self) -> u64 {
         self.input.saturating_add(self.cached).saturating_add(self.output)
+    }
+
+    /// `None` when any part would become negative.
+    fn minus(self, other: Self) -> Option<Self> {
+        Some(Self {
+            input: self.input.checked_sub(other.input)?,
+            cached: self.cached.checked_sub(other.cached)?,
+            output: self.output.checked_sub(other.output)?,
+        })
     }
 
     pub fn plus(self, other: Self) -> Self {
@@ -74,6 +89,8 @@ pub struct Session {
     pub matched_by: MatchKind,
     pub tokens: Option<SessionTokens>,
     pub last_activity: Option<SystemTime>,
+    pub activity: Activity,
+    pub models: Vec<ModelTokens>,
 }
 
 /// Folders where the agents keep their files. `None` when it cannot be determined.
@@ -99,6 +116,7 @@ trait SessionParser: Send {
     fn read_line(&mut self, line: &[u8]);
     fn folder(&self) -> Option<&Path>;
     fn ledger(&self) -> &TokenLedger;
+    fn activity(&self) -> &ActivityLog;
     fn last_activity(&self) -> Option<SystemTime>;
 }
 
@@ -114,6 +132,14 @@ impl LineHeader {
     fn time(&self) -> Option<SystemTime> {
         humantime::parse_rfc3339(self.timestamp.as_deref()?).ok()
     }
+}
+
+/// Model names come from files, so only short and plain ones are accepted.
+fn model_name(name: &str) -> Option<Arc<str>> {
+    const MAX_LENGTH: usize = 80;
+    let is_plain = |character: char| character.is_ascii_alphanumeric() || "-._:/@[]".contains(character);
+    let is_accepted = !name.is_empty() && name.len() <= MAX_LENGTH && name.chars().all(is_plain);
+    is_accepted.then(|| name.into())
 }
 
 pub struct SessionStore {
@@ -180,17 +206,30 @@ impl SessionStore {
         let subagents: Vec<&SessionLog> =
             subagent_files.iter().filter_map(|path| self.logs.get(path)).collect();
         let subagent_ledgers: Vec<&TokenLedger> = subagents.iter().map(|log| log.ledger()).collect();
+        let replies =
+            main.map(|main| ledger::unique_replies(main.ledger(), &subagent_ledgers)).unwrap_or_default();
+        let logs = || main.into_iter().chain(subagents.iter().copied());
         Session {
             id: found.path.file_stem().unwrap_or_default().to_string_lossy().into_owned(),
             matched_by: found.matched_by,
-            tokens: main.and_then(|main| ledger::combine(main.ledger(), &subagent_ledgers)),
-            last_activity: main.into_iter().chain(subagents).filter_map(SessionLog::last_activity).max(),
+            tokens: ledger::sum_by_author(&replies),
+            last_activity: logs().filter_map(SessionLog::last_activity).max(),
+            activity: Activity {
+                spans: activity::join_spans(logs().map(SessionLog::activity)),
+                token_minutes: activity::token_minutes(replies.iter().filter_map(new_tokens)),
+                turn: main.and_then(|main| main.activity().turn()),
+            },
+            models: ledger::sum_by_model(&replies),
         }
     }
 
     fn log(&mut self, tool: Tool, path: &Path) -> &mut SessionLog {
         self.logs.entry(path.to_owned()).or_insert_with(|| SessionLog::new(tool, path.to_owned()))
     }
+}
+
+fn new_tokens(reply: &Reply) -> Option<(SystemTime, u64)> {
+    Some((reply.origin.time?, reply.tokens.input.saturating_add(reply.tokens.output)))
 }
 
 /// Codex writes its subagents as ordinary sessions that do not name their parent.

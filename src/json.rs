@@ -10,7 +10,9 @@ use serde::Serialize;
 
 use crate::groups::{self, FolderGroup};
 use crate::monitor::{Row, Snapshot};
+use crate::sessions::activity::RATE_TIME;
 use crate::sessions::{MatchKind, Session, TokenTotals};
+use crate::status::Status;
 use crate::table::{self, MemoryLevel};
 
 /// Changes when a field is renamed, removed or gets another meaning.
@@ -42,6 +44,8 @@ struct AgentReport {
     memory_bytes: u64,
     cpu_percent: f64,
     running_seconds: u64,
+    /// A guess: `working`, `waiting`, `idle` or `unknown`.
+    status: &'static str,
     session: Option<SessionReport>,
 }
 
@@ -50,7 +54,16 @@ struct SessionReport {
     id: String,
     matched_by: &'static str,
     last_activity: Option<String>,
+    /// Input that was not cached and output, over the last five minutes.
+    new_tokens_per_minute: f64,
     tokens: Option<TokensReport>,
+    models: Vec<ModelReport>,
+}
+
+#[derive(Serialize)]
+struct ModelReport {
+    model: Option<String>,
+    tokens: TokenTotals,
 }
 
 #[derive(Serialize)]
@@ -80,12 +93,12 @@ pub fn render(snapshot: &Snapshot, warn_percent: u64) -> serde_json::Result<Stri
             warn_percent,
             is_warning: table::memory_level(snapshot, warn_percent) == MemoryLevel::Warning,
         },
-        agents: snapshot.rows.iter().map(describe_agent).collect(),
+        agents: snapshot.rows.iter().map(|row| describe_agent(row, snapshot.taken_at)).collect(),
         folders: groups::by_folder(&snapshot.rows).iter().map(describe_folder).collect(),
     })
 }
 
-fn describe_agent(row: &Row) -> AgentReport {
+fn describe_agent(row: &Row, now: SystemTime) -> AgentReport {
     let agent = &row.agent;
     AgentReport {
         tool: table::tool_name(agent.tool),
@@ -94,11 +107,12 @@ fn describe_agent(row: &Row) -> AgentReport {
         memory_bytes: agent.memory_bytes,
         cpu_percent: one_decimal(agent.cpu_percent),
         running_seconds: agent.running_time.as_secs(),
-        session: row.session.as_ref().map(|session| describe_session(session, row)),
+        status: Status::of(row, now).name(),
+        session: row.session.as_ref().map(|session| describe_session(session, row, now)),
     }
 }
 
-fn describe_session(session: &Session, row: &Row) -> SessionReport {
+fn describe_session(session: &Session, row: &Row, now: SystemTime) -> SessionReport {
     SessionReport {
         id: session.id.clone(),
         matched_by: match session.matched_by {
@@ -106,11 +120,20 @@ fn describe_session(session: &Session, row: &Row) -> SessionReport {
             MatchKind::Folder => "folder_guess",
         },
         last_activity: session.last_activity.map(timestamp),
+        new_tokens_per_minute: session.activity.token_rate(now, RATE_TIME).round(),
         tokens: session.tokens.map(|tokens| TokensReport {
             total: tokens.total(),
             main: tokens.main,
             subagents: row.subagent_tokens(),
         }),
+        models: session
+            .models
+            .iter()
+            .map(|used| ModelReport {
+                model: used.model.as_ref().map(|name| name.to_string()),
+                tokens: used.tokens,
+            })
+            .collect(),
     }
 }
 

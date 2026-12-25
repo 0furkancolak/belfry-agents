@@ -20,6 +20,8 @@ Options:
   --once                  Print the table once and exit
   --by-folder             Print one line per folder once and exit
   --json                  Print agents and folder sums as JSON once and exit
+  --csv                   Print agents as CSV once and exit
+  --usage                 Print tokens of the last 7 days from all session files and exit
   --gui                   Open a window (needs a build with the gui feature)
   --interval <SECONDS>    Refresh interval of live view and window, 1 to 3600 (default 2)
   --warn-percent <N>      Warn when agents use N% of physical memory, 1 to 100 (default 50)
@@ -28,7 +30,9 @@ Options:
 
 Keys of the live view:
   Up/Down or k/j select a row; q, Esc or Ctrl+C quit
+  s or Left/Right sort by another column, r reverses; / searches; f shows one status
 
+The status is a guess from file activity and CPU use.
 A value ending in ? belongs to a session that was guessed by its folder.
 
 Without a terminal on standard output the table is printed once.";
@@ -76,7 +80,8 @@ pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Command, S
                 options.interval = Duration::from_secs(number_in(INTERVAL_SECONDS, name, value())?);
             }
             "--warn-percent" => options.warn_percent = number_in(WARN_PERCENT, name, value())?,
-            "-h" | "--help" | "-V" | "--version" | "--once" | "--by-folder" | "--json" | "--gui"
+            "-h" | "--help" | "-V" | "--version" | "--once" | "--by-folder" | "--json" | "--csv"
+            | "--usage" | "--gui"
                 if attached_value.is_some() =>
             {
                 return Err(format!("{name} takes no value"));
@@ -86,6 +91,8 @@ pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Command, S
             "--once" => modes.push(Mode::Once(Report::Agents)),
             "--by-folder" => modes.push(Mode::Once(Report::Folders)),
             "--json" => modes.push(Mode::Once(Report::Json)),
+            "--csv" => modes.push(Mode::Once(Report::Csv)),
+            "--usage" => modes.push(Mode::Once(Report::Usage)),
             "--gui" => modes.push(Mode::Window),
             _ => return Err(format!("unknown argument {argument:?}")),
         }
@@ -97,13 +104,15 @@ pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Command, S
 /// `--once` only says how often, so it goes together with the other printed reports.
 fn choose_mode(mut modes: Vec<Mode>) -> Result<Mode, String> {
     modes.dedup();
-    if modes.iter().any(|mode| matches!(mode, Mode::Once(Report::Folders | Report::Json))) {
+    if modes.iter().any(|mode| matches!(mode, Mode::Once(report) if *report != Report::Agents)) {
         modes.retain(|mode| *mode != Mode::Once(Report::Agents));
     }
     match modes[..] {
         [] => Ok(Mode::Live),
         [mode] => Ok(mode),
-        _ => Err("--once, --by-folder, --json and --gui ask for different outputs".to_owned()),
+        _ => {
+            Err("--once, --by-folder, --json, --csv, --usage and --gui ask for different outputs".to_owned())
+        }
     }
 }
 

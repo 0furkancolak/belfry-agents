@@ -56,3 +56,29 @@ fn skips_unknown_and_broken_lines() {
     assert_eq!(parser.ledger().total(), None);
     assert_eq!(parser.folder(), None);
 }
+
+#[test]
+fn additions_are_booked_on_the_model_of_the_turn() {
+    let context =
+        |model: &str| format!(r#"{{"type":"turn_context","payload":{{"cwd":"/w","model":"{model}"}}}}"#);
+    let parser = parse(&[&context("one"), &count(100, 60, 5), &context("two"), &count(300, 200, 9)]);
+    let output_of = |model: &str| -> u64 {
+        let replies = parser.ledger().replies().map(|(_, reply)| reply);
+        replies.filter(|reply| reply.origin.model.as_deref() == Some(model)).map(|r| r.tokens.output).sum()
+    };
+    assert_eq!((output_of("one"), output_of("two")), (5, 4));
+}
+
+#[test]
+fn a_total_that_starts_over_replaces_the_old_one() {
+    let parser = parse(&[&count(300, 200, 9), &count(10, 0, 1)]);
+    assert_eq!(parser.ledger().total(), Some(TokenTotals { input: 10, cached: 0, output: 1 }));
+}
+
+#[test]
+fn events_decide_whose_turn_it_is() {
+    let event = |kind: &str| format!(r#"{{"type":"event_msg","payload":{{"type":"{kind}"}}}}"#);
+    assert_eq!(parse(&[&event("task_started")]).activity().turn(), Some(Turn::Agent));
+    let finished = parse(&[&event("task_started"), &event("task_complete")]);
+    assert_eq!(finished.activity().turn(), Some(Turn::User));
+}

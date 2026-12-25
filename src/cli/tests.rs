@@ -75,3 +75,12 @@ fn rejects_contradicting_outputs() {
         assert!(mode_of(line).is_err(), "{line} should be rejected");
     }
 }
+
+#[test]
+fn csv_and_usage_are_reports_of_their_own() {
+    assert_eq!(mode_of("--csv"), Ok(Mode::Once(Report::Csv)));
+    assert_eq!(mode_of("--once --usage"), Ok(Mode::Once(Report::Usage)));
+    for line in ["--csv --usage", "--csv --json", "--usage --gui", "--csv=x", "--usage=7"] {
+        assert!(mode_of(line).is_err(), "{line} should be rejected");
+    }
+}

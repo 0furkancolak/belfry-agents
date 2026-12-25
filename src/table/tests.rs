@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use super::*;
 use crate::agents::{Agent, OwnUsage};
-use crate::sessions::{Session, SessionTokens};
+use crate::sessions::{Activity, Session, SessionTokens};
 
 const MEBIBYTE: u64 = 1024 * 1024;
 
@@ -26,6 +26,8 @@ pub fn snapshot() -> Snapshot {
             subagents: TokenTotals { input: 200, cached: 400_000, output: 6 },
         }),
         last_activity: Some(taken_at - Duration::from_secs(30)),
+        activity: Activity::default(),
+        models: Vec::new(),
     };
     let unmatched = Agent { tool: Tool::Codex, pid: 43, folder: None, ..agent.clone() };
     Snapshot {
@@ -53,6 +55,7 @@ fn writes_known_values() {
         "3.4M",
         "56",
         "400.2k",
+        "working",
         "30s ago",
         "exact",
         "/work/app",
@@ -64,7 +67,7 @@ fn writes_known_values() {
 fn writes_unknown_instead_of_zero() {
     let expected = [
         "codex", "43", "400 MiB", "12.3%", "16m 40s", UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN,
-        UNKNOWN,
+        UNKNOWN, UNKNOWN,
     ];
     assert_eq!(cells_of_row(1), expected);
 }

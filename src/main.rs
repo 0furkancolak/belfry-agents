@@ -1,5 +1,9 @@
 mod agents;
+mod alerts;
 mod cli;
+mod cost;
+mod csv;
+mod filter;
 mod folder_table;
 mod format;
 mod groups;
@@ -11,8 +15,12 @@ mod plain;
 mod processes;
 mod selection;
 mod sessions;
+mod settings;
+mod sort;
+mod status;
 mod table;
 mod tui;
+mod usage_table;
 
 use std::io::{self, IsTerminal};
 use std::process::ExitCode;
@@ -21,6 +29,7 @@ use cli::{Command, Mode, Options};
 use monitor::Monitor;
 use plain::Report;
 use sessions::SessionHomes;
+use settings::Settings;
 
 fn main() -> ExitCode {
     let command = match cli::parse(std::env::args_os().skip(1)) {
@@ -49,10 +58,15 @@ fn run(command: Command) -> io::Result<()> {
 
 fn watch(options: &Options) -> io::Result<()> {
     match options.mode {
-        Mode::Once(report) => plain::print_once(new_monitor()?, report, options.warn_percent),
+        Mode::Once(Report::Usage) => plain::print_usage(SessionHomes::from_environment(), &Settings::load()?),
+        Mode::Once(report) => {
+            plain::print_once(new_monitor()?, report, options.warn_percent, &Settings::load()?)
+        }
         Mode::Window => open_window(options),
-        Mode::Live if io::stdout().is_terminal() => tui::run(new_monitor()?, options),
-        Mode::Live => plain::print_once(new_monitor()?, Report::Agents, options.warn_percent),
+        Mode::Live if io::stdout().is_terminal() => tui::run(new_monitor()?, options, Settings::load()?),
+        Mode::Live => {
+            plain::print_once(new_monitor()?, Report::Agents, options.warn_percent, &Settings::default())
+        }
     }
 }
 
@@ -62,7 +76,7 @@ fn new_monitor() -> io::Result<Monitor> {
 
 #[cfg(feature = "gui")]
 fn open_window(options: &Options) -> io::Result<()> {
-    gui::run(new_monitor()?, options)
+    gui::run(new_monitor()?, options, Settings::load()?)
 }
 
 #[cfg(not(feature = "gui"))]

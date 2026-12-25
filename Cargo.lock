@@ -538,6 +538,7 @@ dependencies = [
  "gpui",
  "gpui_platform",
  "humantime",
+ "jiff",
  "nix",
  "ratatui",
  "serde",

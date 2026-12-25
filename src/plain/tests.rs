@@ -4,9 +4,9 @@ use crate::table::tests::snapshot;
 #[test]
 fn aligns_columns() {
     let expected = "\
-AGENT   PID   MEMORY    CPU  RUNNING    INPUT   CACHED   OUTPUT  SUBAGENTS  LAST ACTIVITY  SESSION  FOLDER
-claude   42  400 MiB  12.3%  16m 40s     1.2k     3.4M       56     400.2k        30s ago  exact    /work/app
-codex    43  400 MiB  12.3%  16m 40s  unknown  unknown  unknown    unknown        unknown  unknown  unknown
+AGENT   PID   MEMORY    CPU  RUNNING    INPUT   CACHED   OUTPUT  SUBAGENTS  STATUS   LAST ACTIVITY  SESSION  FOLDER
+claude   42  400 MiB  12.3%  16m 40s     1.2k     3.4M       56     400.2k  working        30s ago  exact    /work/app
+codex    43  400 MiB  12.3%  16m 40s  unknown  unknown  unknown    unknown  unknown        unknown  unknown  unknown
 
 Total 800 MiB of 1.6 GiB (50.0%)";
     assert_eq!(render_agents(&snapshot(), 90), expected);

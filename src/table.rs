@@ -13,6 +13,7 @@ use crate::agents::Tool;
 use crate::format::{self, UNKNOWN};
 use crate::monitor::{Row, Snapshot};
 use crate::sessions::{MatchKind, TokenTotals};
+use crate::status::Status;
 
 pub const NO_AGENTS: &str = "No running Claude Code or Codex process found.";
 
@@ -37,6 +38,7 @@ pub enum Column {
     Cached,
     Output,
     Subagents,
+    Status,
     LastActivity,
     Session,
     Folder,
@@ -44,7 +46,7 @@ pub enum Column {
 
 impl Column {
     /// The folder comes last because its length varies most.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Agent,
         Self::Pid,
         Self::Memory,
@@ -54,6 +56,7 @@ impl Column {
         Self::Cached,
         Self::Output,
         Self::Subagents,
+        Self::Status,
         Self::LastActivity,
         Self::Session,
         Self::Folder,
@@ -70,6 +73,7 @@ impl Column {
             Self::Cached => "CACHED",
             Self::Output => "OUTPUT",
             Self::Subagents => "SUBAGENTS",
+            Self::Status => "STATUS",
             Self::LastActivity => "LAST ACTIVITY",
             Self::Session => "SESSION",
             Self::Folder => "FOLDER",
@@ -78,7 +82,7 @@ impl Column {
 
     pub fn side(self) -> Side {
         match self {
-            Self::Agent | Self::Session | Self::Folder => Side::Left,
+            Self::Agent | Self::Status | Self::Session | Self::Folder => Side::Left,
             _ => Side::Right,
         }
     }
@@ -117,6 +121,7 @@ fn cell(column: Column, row: &Row, context: &TextContext) -> String {
         Column::Subagents => {
             session_value(row, row.subagent_tokens().map(|tokens| format::token_count(tokens.sum())))
         }
+        Column::Status => status_cell(Status::of(row, context.now), row),
         Column::LastActivity => {
             let time = row.session.as_ref().and_then(|session| session.last_activity);
             session_value(row, time.map(|time| format::time_ago(time, context.now)))
@@ -126,6 +131,10 @@ fn cell(column: Column, row: &Row, context: &TextContext) -> String {
             or_unknown(agent.folder.as_deref().map(|folder| format::folder(folder, context.home.as_deref())))
         }
     }
+}
+
+fn status_cell(status: Status, row: &Row) -> String {
+    session_value(row, (status != Status::Unknown).then(|| status.name().to_owned()))
 }
 
 fn token_cell(row: &Row, part: impl Fn(TokenTotals) -> u64) -> String {

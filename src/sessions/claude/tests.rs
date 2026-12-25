@@ -60,3 +60,39 @@ fn huge_numbers_do_not_overflow() {
     let parser = parse(&[&huge("a"), &huge("b")]);
     assert_eq!(parser.ledger().total(), Some(TokenTotals { input: u64::MAX, cached: 0, output: u64::MAX }));
 }
+
+fn reply(stop_reason: &str) -> String {
+    format!(
+        r#"{{"type":"assistant","message":{{"id":"m","model":"claude-invented-1","stop_reason":{stop_reason},
+        "usage":{{"input_tokens":1,"output_tokens":2}}}}}}"#
+    )
+}
+
+#[test]
+fn stop_reason_and_prompts_decide_whose_turn_it_is() {
+    let prompt = r#"{"type":"user","message":{"content":"invented"}}"#;
+    let note = r#"{"type":"user","isMeta":true}"#;
+    assert_eq!(parse(&[]).activity().turn(), None);
+    assert_eq!(parse(&[prompt]).activity().turn(), Some(Turn::Agent));
+    assert_eq!(parse(&[&reply(r#""tool_use""#)]).activity().turn(), Some(Turn::Agent));
+    assert_eq!(parse(&[&reply(r#""end_turn""#), note]).activity().turn(), Some(Turn::User));
+}
+
+#[test]
+fn model_is_read_and_changed_extra_fields_do_not_hide_the_usage() {
+    let named = parse(&[&reply("null")]);
+    let (_, first) = named.ledger().replies().next().unwrap();
+    assert_eq!(first.origin.model.as_deref(), Some("claude-invented-1"));
+    let changed = reply("7").replace(r#""claude-invented-1""#, r#"{"name":"x"}"#);
+    let unnamed = parse(&[&changed]);
+    let (_, first) = unnamed.ledger().replies().next().unwrap();
+    assert_eq!((first.origin.model.as_deref(), first.tokens.output), (None, 2));
+}
+
+#[test]
+fn strange_model_names_are_not_accepted() {
+    assert!(model_name("some text\u{1b}[31m").is_none());
+    assert!(model_name("<synthetic>").is_none());
+    assert!(model_name(&"x".repeat(81)).is_none());
+    assert_eq!(model_name("eu.vendor/model-1:0").as_deref(), Some("eu.vendor/model-1:0"));
+}

@@ -21,6 +21,7 @@ const BY_IMPORTANCE: [Column; Column::ALL.len()] = [
     Column::Input,
     Column::Output,
     Column::LastActivity,
+    Column::Status,
     Column::Cached,
     Column::Session,
     Column::Subagents,

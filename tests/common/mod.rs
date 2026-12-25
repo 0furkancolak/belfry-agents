@@ -35,7 +35,8 @@ impl Home {
         let mut command = Command::new(env!("CARGO_BIN_EXE_belfry-agents"));
         command
             .env("CLAUDE_CONFIG_DIR", self.folder.path().join("claude"))
-            .env("CODEX_HOME", self.folder.path().join("codex"));
+            .env("CODEX_HOME", self.folder.path().join("codex"))
+            .env("XDG_CONFIG_HOME", self.folder.path().join("config"));
         command
     }
 }

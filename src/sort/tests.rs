@@ -15,7 +15,7 @@ fn rows(values: &[(u32, u64)]) -> Vec<Row> {
 }
 
 fn sorted_pids(order: SortOrder, mut rows: Vec<Row>) -> Vec<u32> {
-    order.sort(&mut rows);
+    order.sort(&mut rows, snapshot().taken_at);
     rows.iter().map(|row| row.agent.pid).collect()
 }
 
@@ -43,6 +43,14 @@ fn unknown_values_stay_last_in_both_directions() {
 #[test]
 fn every_column_can_be_sorted() {
     for column in Column::ALL {
-        assert!(sort_value(column, &snapshot().rows[0]).is_some(), "{column:?}");
+        assert!(sort_value(column, &snapshot().rows[0], snapshot().taken_at).is_some(), "{column:?}");
     }
+}
+
+#[test]
+fn waiting_agents_come_first_and_keep_their_places() {
+    let order = SortOrder::default().after_choosing(Column::Status);
+    let mut rows = rows(&[(4, 10), (3, 30), (2, 20), (1, 90)]);
+    rows[0].session.as_mut().unwrap().activity.turn = Some(crate::sessions::Turn::User);
+    assert_eq!(sorted_pids(order, rows), [4, 2, 3, 1]);
 }

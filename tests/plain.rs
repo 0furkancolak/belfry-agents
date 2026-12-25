@@ -170,3 +170,42 @@ fn window_needs_a_display() {
     assert_eq!(output.status.code(), Some(1));
     assert!(text(&output.stderr).contains("cannot open a window"));
 }
+
+#[test]
+fn csv_has_one_line_per_agent_and_no_message_text() {
+    let home = Home::new();
+    let agent = FakeAgent::start("claude", &home);
+    home.write("claude/projects/-work/session.jsonl", &claude_session(&home));
+    let output = home.monitor().arg("--csv").output().unwrap();
+    let csv = text(&output.stdout);
+    let row = csv.lines().find(|line| line.starts_with(&format!("claude,{},", agent.pid()))).unwrap();
+    assert_contains_all(row, &[",idle,", ",true,1500,0,321,"]);
+    assert!(csv.starts_with("tool,pid,status,") && !csv.contains(SECRET_MESSAGE));
+}
+
+#[test]
+fn usage_adds_up_sessions_of_today_with_the_prices_of_the_user() {
+    let home = Home::new();
+    let now = humantime::format_rfc3339_seconds(std::time::SystemTime::now());
+    let session = claude_session(&home).replace("2026-01-02T03:04:06Z", &now.to_string());
+    let session = session.replace(r#""id":"m","#, r#""id":"m","model":"invented-1","#);
+    home.write("claude/projects/-work/ended.jsonl", &session);
+    let prices =
+        r#"{"currency":"EUR","prices_per_million_tokens":{"invented":{"input":1000,"cached":0,"output":0}}}"#;
+    home.write("config/belfry-agents/settings.json", prices);
+    let output = home.monitor().arg("--usage").output().unwrap();
+    let report = text(&output.stdout);
+    assert_eq!(report.lines().count(), 9, "{report}");
+    assert_contains_all(report.lines().last().unwrap(), &["7 days", "1.5k", "321", "1.50 EUR"]);
+    assert!(!report.contains(SECRET_MESSAGE));
+}
+
+#[test]
+fn explains_mistakes_in_the_settings() {
+    let home = Home::new();
+    home.write("config/belfry-agents/settings.json", r#"{"prises":{}}"#);
+    let output = home.monitor().arg("--usage").output().unwrap();
+    let message = text(&output.stderr);
+    assert!(!output.status.success() && message.contains("settings.json") && message.contains("prises"));
+    assert_eq!(message.lines().count(), 1);
+}
