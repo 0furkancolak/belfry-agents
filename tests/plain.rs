@@ -162,13 +162,32 @@ fn explains_how_to_get_the_window() {
     assert!(text(&output.stderr).contains("--features gui"));
 }
 
+/// Asks for a window in an environment without a display.
+#[cfg(all(feature = "gui", target_os = "linux"))]
+fn window_without_display(home: &Home) -> std::process::Command {
+    let mut command = home.monitor();
+    command.arg("--gui").env_remove("DISPLAY").env_remove("WAYLAND_DISPLAY");
+    command
+}
+
 #[cfg(all(feature = "gui", target_os = "linux"))]
 #[test]
-fn window_needs_a_display() {
-    let mut command = Home::new().monitor();
-    let output = command.arg("--gui").env_remove("DISPLAY").env_remove("WAYLAND_DISPLAY").output().unwrap();
+fn a_window_without_a_display_is_an_error() {
+    let output = window_without_display(&Home::new()).output().unwrap();
     assert_eq!(output.status.code(), Some(1));
-    assert!(text(&output.stderr).contains("cannot open a window"));
+    assert!(text(&output.stderr).contains("there is no display"), "{}", text(&output.stderr));
+}
+
+#[cfg(all(feature = "gui", target_os = "linux"))]
+#[test]
+fn an_unreachable_display_is_an_error() {
+    let home = Home::new();
+    let folder = home.work_folder();
+    let mut command = window_without_display(&home);
+    command.env("WAYLAND_DISPLAY", folder.join("no-such-socket")).env("XDG_RUNTIME_DIR", &folder);
+    let output = command.output().unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert!(text(&output.stderr).contains("cannot open a window"), "{}", text(&output.stderr));
 }
 
 #[test]

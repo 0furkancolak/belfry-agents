@@ -5,20 +5,22 @@ use std::rc::Rc;
 
 use gpui::{
     Action, App, Bounds, ClipboardItem, ContentMask, Context, Div, ElementInputHandler, EntityInputHandler,
-    Hsla, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, ShapedLine, SharedString, Stateful,
-    TextAlign, TextRun, UTF16Selection, Window, canvas, div, fill, point, prelude::*, px, size,
+    Hsla, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Role, ShapedLine, SharedString,
+    Stateful, TextAlign, TextRun, UTF16Selection, Window, canvas, div, fill, point, prelude::*, px, size,
 };
 
-use super::widgets::{self, Explained};
+use super::widgets::{ICON_SIZE, ROW_HEIGHT, Tip, key_label};
 use super::{LINE_HEIGHT, Look, MonitorView};
 use crate::gui::icons::Icon;
+use crate::gui::keys::SEARCH_SHORTCUT;
+use crate::gui::keys::shortcut_label;
 use crate::gui::search::{Motion, Selecting, Typing};
 use crate::gui::{
     CaretLeft, CaretRight, CaretToEnd, CaretToStart, ClearSearch, Copy, Cut, DeleteBackwards, DeleteForwards,
     LeaveSearch, Paste, SEARCH_CONTEXT, SelectAll, SelectLeft, SelectRight, SelectToEnd, SelectToStart,
 };
 
-const PLACEHOLDER: &str = "Search";
+const PLACEHOLDER: &str = "Search by folder or process ID";
 const CARET_WIDTH: Pixels = px(1.0);
 const SELECTION_OPACITY: f32 = 0.3;
 
@@ -49,24 +51,25 @@ pub fn render(
                 view.place_caret_at(event.position, Selecting::Extend, cx);
             }
         }))
+        .role(Role::SearchInput)
+        .aria_label(PLACEHOLDER)
         .relative()
-        .flex_1()
         .min_w(px(96.0))
-        .max_w(px(240.0))
-        .h(px(32.0))
-        .px_2()
+        .w(px(272.0))
+        .h(ROW_HEIGHT)
+        .px(px(8.0))
         .flex()
         .items_center()
-        .gap_2()
-        .rounded(px(6.0))
+        .gap(px(8.0))
+        .rounded(px(4.0))
         .border_1()
         .border_color(if is_focused { theme.accent } else { theme.border })
-        .bg(theme.background)
+        .bg(theme.panel)
         .cursor_text()
-        .child(widgets::icon(Icon::Search, theme.secondary_text))
+        .child(Icon::Search.draw(ICON_SIZE, theme.muted))
         .child(text(view, is_focused, look))
         .child(if is_empty {
-            widgets::key_hint("/", look).into_any_element()
+            key_label(shortcut_label(SEARCH_SHORTCUT).into(), &theme).into_any_element()
         } else {
             clear_button(look, cx).into_any_element()
         })
@@ -155,8 +158,7 @@ fn text(view: &MonitorView, is_focused: bool, look: &Look) -> impl IntoElement +
         });
         *drawn_text.borrow_mut() = Some(DrawnText { line, left });
     };
-    let placeholder =
-        div().absolute().inset_0().truncate().text_color(theme.secondary_text).child(PLACEHOLDER);
+    let placeholder = div().absolute().inset_0().truncate().text_color(theme.muted).child(PLACEHOLDER);
     div()
         .relative()
         .flex_1()
@@ -187,11 +189,12 @@ fn clear_button(look: &Look, cx: &mut Context<MonitorView>) -> impl IntoElement 
         .flex_none()
         .rounded(px(4.0))
         .cursor_pointer()
-        .hover(|style| style.bg(theme.hovered()))
-        .active(|style| style.bg(theme.pressed()))
-        .explained("Clear search (Esc)", look)
+        .role(Role::Button)
+        .aria_label("Clear the search")
+        .hover(move |style| style.bg(theme.hover))
+        .tooltip(Tip::new("Clear the search").with_shortcut("Esc".to_owned()).show(&theme))
         .on_click(cx.listener(|view, _, window, cx| view.clear_search(window, cx)))
-        .child(widgets::icon(Icon::X, theme.secondary_text))
+        .child(Icon::X.draw(ICON_SIZE, theme.muted))
 }
 
 /// Registers the field with the input method while it has the focus.

@@ -2,10 +2,12 @@
 
 mod announcer;
 mod chart;
+mod display;
+mod fonts;
 mod history;
 mod icons;
+mod keys;
 mod layout;
-mod platform;
 mod search;
 mod state;
 mod theme;
@@ -13,16 +15,15 @@ mod timeline;
 mod totals;
 mod view;
 
-use std::cell::RefCell;
-use std::io;
-use std::rc::Rc;
+use std::fmt::Display;
+use std::io::{self, Write};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
 use std::time::{Duration, SystemTime};
 
 use gpui::{
     App, AsyncApp, Bounds, Entity, KeyBinding, Menu, MenuItem, NoAction, QuitMode, TitlebarOptions,
-    WeakEntity, WindowBounds, WindowKind, WindowOptions, actions, prelude::*, px, size,
+    WeakEntity, WindowBounds, WindowKind, WindowOptions, actions, point, prelude::*, px, size,
 };
 use jiff::tz::TimeZone;
 
@@ -32,7 +33,8 @@ use crate::sessions::SessionHomes;
 use crate::sessions::usage::{Usage, UsageReader};
 use crate::settings::Settings;
 use crate::table::Column;
-use state::{ThemeChoice, WindowState};
+use keys::MenuEntry;
+use state::WindowState;
 use view::{MiniView, MonitorView};
 
 const APPLICATION_NAME: &str = "belfry-agents";
@@ -41,9 +43,9 @@ const POLL_TIME: Duration = Duration::from_millis(200);
 const START_WIDTH: f32 = 1200.0;
 const START_HEIGHT: f32 = 760.0;
 const SMALLEST_WIDTH: f32 = 400.0;
-const SMALLEST_HEIGHT: f32 = 300.0;
+const SMALLEST_HEIGHT: f32 = 320.0;
 const MINI_WIDTH: f32 = 280.0;
-const MINI_HEIGHT: f32 = 176.0;
+const MINI_HEIGHT: f32 = 220.0;
 const MINI_SMALLEST_HEIGHT: f32 = 96.0;
 /// Looking at the files of a whole week is only worth it now and then.
 const USAGE_REFRESH_TIME: Duration = Duration::from_secs(60);
@@ -55,6 +57,8 @@ actions!(
     belfry_agents,
     [
         Quit,
+        CloseWindow,
+        ToggleMenu,
         SelectPrevious,
         SelectNext,
         SortPreviousColumn,
@@ -73,6 +77,7 @@ actions!(
         ToggleFolder,
         ChangeTimeRange,
         ToggleDetails,
+        ToggleDetailsInList,
         ToggleMiniWindow,
         ExportCsv,
         CopyFolder,
@@ -95,8 +100,9 @@ actions!(
 );
 
 pub fn run(monitor: Monitor, options: &Options, settings: io::Result<Settings>) -> io::Result<()> {
-    if !platform::has_display() {
-        return Err(io::Error::other("cannot open a window: DISPLAY and WAYLAND_DISPLAY are not set"));
+    if !display::is_available() {
+        let problem = "cannot open a window: there is no display (DISPLAY and WAYLAND_DISPLAY are not set)";
+        return Err(io::Error::other(problem));
     }
     let snapshots = monitor::watch(monitor, options.interval);
     let usage = watch_usage(SessionHomes::from_environment());
@@ -107,35 +113,60 @@ pub fn run(monitor: Monitor, options: &Options, settings: io::Result<Settings>) 
         Err(error) => state.settings_problem = Some(error.to_string()),
     }
     state.sort_by(Column::Status);
-    state.theme = ThemeChoice::Dark;
-    let failure = Rc::new(RefCell::new(None));
-    let reported_failure = Rc::clone(&failure);
-    gpui_platform::application().with_quit_mode(QuitMode::LastWindowClosed).run(move |cx| {
+    display::application().with_quit_mode(QuitMode::LastWindowClosed).run(move |cx| {
+        cx.on_action(|_: &Quit, cx| cx.quit());
         bind_keys(cx);
+        set_menus(cx);
         cx.set_app_identity(APPLICATION_NAME, APPLICATION_NAME);
-        let view = cx.new(|cx| MonitorView::new(state, cx));
-        let weak_view = view.downgrade();
-        cx.spawn(async move |cx| receive(&weak_view, &snapshots, &usage, cx).await).detach();
-        open_window(view, Some(reported_failure), cx);
+        let connected = display::connect(cx);
+        cx.spawn(async move |cx| {
+            if let Err(error) = connected.await {
+                fail(&error);
+            }
+            let view = cx.update(|cx| {
+                let view = cx.new(|cx| MonitorView::new(state, cx));
+                open_window(view.clone(), WindowFailure::EndsTheProgram, cx);
+                view.downgrade()
+            });
+            receive(&view, &snapshots, &usage, cx).await;
+        })
+        .detach();
     });
-    match failure.take() {
-        Some(message) => Err(io::Error::other(format!("cannot open a window: {message}"))),
-        None => Ok(()),
-    }
+    Ok(())
+}
+
+/// Ends the program at once, because on macOS quitting the application would report success.
+fn fail(error: &impl Display) -> ! {
+    let _ = writeln!(io::stderr(), "belfry-agents: cannot open a window: {error:#}");
+    std::process::exit(1)
+}
+
+/// The menu bar of macOS. The window has the same commands in its own menu.
+fn set_menus(cx: &mut App) {
+    let item = |entry: MenuEntry| MenuItem::Action {
+        name: entry.label.into(),
+        action: entry.binding.action().boxed_clone(),
+        os_action: None,
+        checked: false,
+        disabled: false,
+    };
+    let close = MenuItem::action("Close window", CloseWindow);
+    cx.set_menus([
+        Menu::new(APPLICATION_NAME).items([MenuItem::action("Quit belfry-agents", Quit)]),
+        Menu::new("File").items(keys::file_menu().into_iter().map(item).chain([close])),
+        Menu::new("View").items(keys::view_menu().into_iter().map(item)),
+    ]);
 }
 
 fn bind_keys(cx: &mut App) {
-    cx.on_action(|_: &Quit, cx| cx.quit());
+    // First, because the menu bar shows the first keys of every command.
+    cx.bind_keys(keys::shortcuts());
     cx.bind_keys([
-        KeyBinding::new("cmd-q", Quit, None),
-        KeyBinding::new("cmd-w", Quit, None),
-        KeyBinding::new("ctrl-q", Quit, None),
-        KeyBinding::new("ctrl-w", Quit, None),
         KeyBinding::new("up", SelectPrevious, None),
         KeyBinding::new("k", SelectPrevious, None),
         KeyBinding::new("down", SelectNext, None),
         KeyBinding::new("j", SelectNext, None),
-        KeyBinding::new("enter", ToggleDetails, None),
+        KeyBinding::new("enter", ToggleDetailsInList, None),
         KeyBinding::new("left", SortPreviousColumn, None),
         KeyBinding::new("right", SortNextColumn, None),
         KeyBinding::new("r", ReverseOrder, None),
@@ -153,11 +184,8 @@ fn bind_keys(cx: &mut App) {
         KeyBinding::new("tab", FocusNext, None),
         KeyBinding::new("shift-tab", FocusPrevious, None),
         KeyBinding::new("/", FocusSearch, None),
-        KeyBinding::new("cmd-f", FocusSearch, None),
-        KeyBinding::new("ctrl-f", FocusSearch, None),
     ]);
     bind_search_keys(cx);
-    cx.set_menus([Menu::new(APPLICATION_NAME).items([MenuItem::action("Quit", Quit)])]);
 }
 
 fn bind_search_keys(cx: &mut App) {
@@ -197,14 +225,24 @@ fn watch_usage(homes: SessionHomes) -> Receiver<Usage> {
     receiver
 }
 
-/// Without a place for the failure, a window is open already and the program goes on.
-fn open_window(view: Entity<MonitorView>, failure: Option<Rc<RefCell<Option<String>>>>, cx: &mut App) {
-    let options = window_options(
+/// What it means when a window cannot be opened.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WindowFailure {
+    EndsTheProgram,
+    /// Another window is open already.
+    IsReported,
+}
+
+fn open_window(view: Entity<MonitorView>, failure: WindowFailure, cx: &mut App) {
+    let mut options = window_options(
         (START_WIDTH, START_HEIGHT),
         (SMALLEST_WIDTH, SMALLEST_HEIGHT),
         WindowKind::Normal,
         cx,
     );
+    if let Some(titlebar) = &mut options.titlebar {
+        titlebar.traffic_light_position = Some(point(px(13.0), px(13.0)));
+    }
     let opening = cx.open_window(options, {
         let view = view.clone();
         move |window, cx| {
@@ -217,11 +255,10 @@ fn open_window(view: Entity<MonitorView>, failure: Option<Rc<RefCell<Option<Stri
             view.update(cx, |view, _| view.main_window = Some(window));
             cx.activate(true);
         }),
-        (Err(error), Some(failure)) => {
-            *failure.borrow_mut() = Some(error.to_string());
-            cx.update(|cx| cx.quit());
+        (Err(error), WindowFailure::EndsTheProgram) => fail(&error),
+        (Err(error), WindowFailure::IsReported) => {
+            eprintln!("belfry-agents: cannot open a window: {error}");
         }
-        (Err(error), None) => eprintln!("belfry-agents: cannot open a window: {error}"),
     })
     .detach();
 }
@@ -257,6 +294,8 @@ fn window_options(
         window_min_size: Some(size(px(smallest_width), px(smallest_height))),
         titlebar: Some(TitlebarOptions {
             title: Some(APPLICATION_NAME.into()),
+            // On macOS the content reaches up to the window buttons, in the chosen colours.
+            appears_transparent: cfg!(target_os = "macos"),
             ..TitlebarOptions::default()
         }),
         app_id: Some(APPLICATION_NAME.to_owned()),

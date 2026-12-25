@@ -174,10 +174,11 @@ fn folder_heading_counts_only_the_filtered_agents() {
 }
 
 #[test]
-fn a_second_click_closes_the_lane() {
+fn a_second_click_hides_the_details() {
     let mut state = state_with(&AGENTS);
-    state.activate(0);
     assert_eq!(state.expansion, Expansion::Open);
+    state.activate(0);
+    assert_eq!(state.expansion, Expansion::Closed);
     state.activate(2);
     assert_eq!((selected_pid(&state), state.expansion), (Some(3), Expansion::Open));
     state.activate(2);
@@ -185,7 +186,7 @@ fn a_second_click_closes_the_lane() {
 }
 
 #[test]
-fn filters_limit_the_lanes_but_not_the_counts() {
+fn filters_limit_the_list_but_not_the_counts() {
     let mut state = state_with(&AGENTS);
     state.toggle_status(Status::Idle);
     assert_eq!((state.lines().len(), state.count(Status::Working)), (0, 3));

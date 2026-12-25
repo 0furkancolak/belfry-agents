@@ -1,187 +1,262 @@
-//! Small parts used all over the window.
+//! Buttons, tooltips and other parts that look the same everywhere in the window.
 
 use gpui::{
-    AnyView, App, Div, FontWeight, Hsla, Pixels, SharedString, Stateful, Window, div, prelude::*, px,
-    relative,
+    AnyElement, AnyView, App, ClickEvent, Context, Div, FontWeight, Hsla, Pixels, Role, SharedString,
+    Stateful, Window, div, prelude::*, px, relative,
 };
 
-use super::{BODY_SIZE, LINE_HEIGHT, Look, SECTION_SIZE, SMALL_SIZE};
 use crate::gui::icons::Icon;
 use crate::gui::theme::Theme;
-use crate::status::Status;
 
-const BADGE_OPACITY: f32 = 0.12;
+pub const TITLE_SIZE: Pixels = px(15.);
+pub const BODY_SIZE: Pixels = px(13.);
+pub const SMALL_SIZE: Pixels = px(12.);
+pub const ICON_SIZE: Pixels = px(16.);
+/// Bars with buttons.
+pub const BAR_HEIGHT: Pixels = px(40.);
+/// Rows of lists and menus, and bars with text only.
+pub const ROW_HEIGHT: Pixels = px(28.);
+const RADIUS: Pixels = px(4.);
 
-pub fn card(look: &Look) -> Div {
-    div()
-        .bg(look.theme.surface)
-        .border_1()
-        .border_color(look.theme.border)
-        .rounded(px(10.0))
-        .overflow_hidden()
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ButtonKind {
+    /// The main action of an empty view.
+    Primary,
+    Quiet,
+    /// Stands for what is shown already.
+    Chosen,
 }
 
-pub fn section_title(text: impl Into<SharedString>) -> Div {
-    div().text_size(SECTION_SIZE).font_weight(FontWeight::SEMIBOLD).truncate().child(text.into())
+/// A button with an icon. The label can be left out where space is short.
+pub struct Button {
+    pub id: &'static str,
+    pub kind: ButtonKind,
+    pub icon: Icon,
+    pub label: Option<&'static str>,
+    pub tip: Tip,
 }
 
-pub fn secondary(text: impl Into<SharedString>, look: &Look) -> Div {
-    div().text_size(SMALL_SIZE).text_color(look.theme.secondary_text).truncate().child(text.into())
+struct ButtonColors {
+    background: Hsla,
+    hover: Hsla,
+    text: Hsla,
 }
 
-pub fn icon(icon: Icon, color: Hsla) -> gpui::Svg {
-    icon.draw(px(16.0), color)
+impl ButtonColors {
+    fn new(kind: ButtonKind, theme: &Theme) -> Self {
+        let quiet = Self { background: gpui::transparent_black(), hover: theme.hover, text: theme.text };
+        match kind {
+            ButtonKind::Primary => Self {
+                background: theme.accent,
+                hover: theme.accent.blend(theme.text.opacity(0.15)),
+                text: theme.accent_text,
+            },
+            ButtonKind::Quiet => quiet,
+            ButtonKind::Chosen => Self { background: theme.hover, text: theme.accent, ..quiet },
+        }
+    }
+}
+
+impl Button {
+    pub fn draw(
+        self,
+        theme: &Theme,
+        on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Stateful<Div> {
+        let colors = ButtonColors::new(self.kind, theme);
+        let hover = colors.hover;
+        // A frame in the colour of the button itself would not be visible.
+        let focus = if self.kind == ButtonKind::Primary { theme.text } else { theme.accent };
+        let name = self.label.map_or_else(|| self.tip.text.clone(), SharedString::from);
+        div()
+            .id(self.id)
+            .role(Role::Button)
+            .aria_label(name)
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .gap(px(8.))
+            .h(ROW_HEIGHT)
+            .min_w(ROW_HEIGHT)
+            .when(self.label.is_some(), |button| button.px(px(8.)))
+            .rounded(RADIUS)
+            .border_1()
+            .border_color(gpui::transparent_black())
+            .bg(colors.background)
+            .text_color(colors.text)
+            .child(self.icon.draw(ICON_SIZE, colors.text))
+            .children(self.label)
+            .tooltip(self.tip.show(theme))
+            .tab_index(0)
+            .cursor_pointer()
+            .hover(move |style| style.bg(hover))
+            .focus_visible(move |style| style.border_color(focus))
+            .on_click(on_click)
+    }
+}
+
+/// The text of a tooltip and the keys that do the same as a click.
+#[derive(Clone)]
+pub struct Tip {
+    text: SharedString,
+    shortcut: Option<SharedString>,
+}
+
+struct TipView {
+    tip: Tip,
+    theme: Theme,
+}
+
+impl Tip {
+    pub fn new(text: impl Into<SharedString>) -> Self {
+        Self { text: text.into(), shortcut: None }
+    }
+
+    pub fn with_shortcut(self, shortcut: String) -> Self {
+        Self { shortcut: Some(shortcut.into()), ..self }
+    }
+
+    pub fn show(self, theme: &Theme) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+        let theme = *theme;
+        move |_, cx| cx.new(|_| TipView { tip: self.clone(), theme }).into()
+    }
+}
+
+impl Render for TipView {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let theme = &self.theme;
+        popover(theme)
+            .max_w(px(420.))
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .px(px(8.))
+            .py(px(4.))
+            .font_family(theme.fonts.text)
+            .text_size(SMALL_SIZE)
+            .text_color(theme.text)
+            .child(div().min_w_0().child(self.tip.text.clone()))
+            .children(self.tip.shortcut.clone().map(|keys| key_label(keys, theme)))
+    }
+}
+
+/// The frame of tooltips and menus, the only parts that float.
+pub fn popover(theme: &Theme) -> Div {
+    div().rounded(RADIUS).border_1().border_color(theme.border).bg(theme.panel).shadow_md()
+}
+
+/// The keys of a command.
+pub fn key_label(keys: SharedString, theme: &Theme) -> Div {
+    div().flex_none().text_size(SMALL_SIZE).text_color(theme.muted).child(keys)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ButtonState {
-    Normal,
-    /// The option behind the button is switched on.
-    On,
+pub enum Choice {
+    Chosen,
+    Other,
 }
 
-/// A bordered button. The label is left out where there is no room, the tooltip always has it.
-pub fn button(
+impl Choice {
+    pub fn when(is_chosen: bool) -> Self {
+        if is_chosen { Self::Chosen } else { Self::Other }
+    }
+}
+
+/// One of several choices beside each other.
+pub fn choice(
     id: &'static str,
-    picture: Icon,
-    label: Option<SharedString>,
-    state: ButtonState,
-    look: &Look,
+    label: impl Into<SharedString>,
+    state: Choice,
+    theme: &Theme,
 ) -> Stateful<Div> {
-    let theme = look.theme;
-    let is_on = state == ButtonState::On;
-    let color = if is_on { theme.accent } else { theme.text };
+    let label = label.into();
+    let is_chosen = state == Choice::Chosen;
+    let (hover, focus) = (theme.hover, theme.accent);
     div()
         .id(id)
+        .role(Role::Button)
+        .aria_label(label.clone())
+        .aria_selected(is_chosen)
         .tab_index(0)
-        .flex_none()
-        .h(px(32.0))
-        .px(px(8.0))
         .flex()
+        .flex_none()
         .items_center()
-        .gap_2()
-        .rounded(px(6.0))
+        .h(px(24.))
+        .px(px(8.))
+        .rounded(RADIUS)
         .border_1()
-        .border_color(if is_on { theme.accent } else { theme.border })
-        .bg(if is_on { theme.selected() } else { theme.surface })
-        .text_color(color)
+        .border_color(gpui::transparent_black())
         .cursor_pointer()
-        .whitespace_nowrap()
-        .hover(|style| style.bg(theme.hovered()))
-        .active(|style| style.bg(theme.pressed()))
-        .focus_visible(|style| style.border_color(theme.accent))
-        .child(icon(picture, color))
-        .children(label)
+        .focus_visible(move |style| style.border_color(focus))
+        .child(label)
+        .map(|choice| {
+            if is_chosen {
+                choice.bg(theme.hover).font_weight(FontWeight::SEMIBOLD)
+            } else {
+                choice.text_color(theme.muted).hover(move |style| style.bg(hover))
+            }
+        })
 }
 
-/// Status colours alone would not be readable for everybody, so there is always an icon and a word too.
-pub fn status_color(status: Status, theme: Theme) -> Hsla {
-    match status {
-        Status::Working => theme.working,
-        Status::Waiting => theme.waiting,
-        Status::Idle | Status::Unknown => theme.idle,
-    }
+/// Shows which colour stands for something.
+pub fn swatch(color: Hsla) -> Div {
+    div().size(px(8.)).flex_none().bg(color)
 }
 
-pub fn status_icon(status: Status, size: Pixels, theme: Theme) -> gpui::Svg {
-    let color = status_color(status, theme);
-    match status {
-        Status::Working => Icon::Activity.draw_pulsing(size, color),
-        Status::Waiting => Icon::Hourglass.draw(size, color),
-        Status::Idle => Icon::Pause.draw(size, color),
-        Status::Unknown => Icon::CircleQuestion.draw(size, color),
-    }
+pub fn title(text: impl Into<SharedString>) -> Div {
+    div().text_size(TITLE_SIZE).font_weight(FontWeight::SEMIBOLD).truncate().child(text.into())
 }
 
-/// The key that does the same as the control next to it.
-pub fn key_hint(key: &'static str, look: &Look) -> Div {
+/// Fills an area that has nothing else to show: what happened, why, and what can be done.
+pub fn empty_state(
+    icon: impl IntoElement,
+    heading: impl Into<SharedString>,
+    text: impl Into<SharedString>,
+    actions: Vec<AnyElement>,
+    theme: &Theme,
+) -> Div {
     div()
-        .flex_none()
-        .px(px(5.0))
-        .rounded(px(4.0))
-        .border_1()
-        .border_color(look.theme.border)
-        .bg(look.theme.background)
-        .text_size(px(11.0))
-        .line_height(px(16.0))
-        .text_color(look.theme.secondary_text)
-        .child(key)
-}
-
-pub fn badge(picture: Option<Icon>, text: impl Into<SharedString>, color: Hsla) -> Div {
-    div()
-        .flex_none()
+        .size_full()
+        .px(px(16.))
         .flex()
+        .flex_col()
         .items_center()
-        .gap_1()
-        .px_2()
-        .rounded(px(6.0))
-        .bg(color.opacity(BADGE_OPACITY))
-        .text_color(color)
-        .text_size(SMALL_SIZE)
-        .font_weight(FontWeight::MEDIUM)
-        .whitespace_nowrap()
-        .children(picture.map(|picture| picture.draw(px(12.0), color)))
-        .child(text.into())
+        .justify_center()
+        .gap(px(8.))
+        .child(icon)
+        .child(title(heading).flex_none().max_w_full())
+        .child(div().flex_none().max_w(px(420.)).text_center().text_color(theme.muted).child(text.into()))
+        .child(div().flex().flex_wrap().justify_center().gap(px(8.)).pt(px(8.)).children(actions))
+}
+
+pub fn small(text: impl Into<SharedString>, theme: &Theme) -> Div {
+    div().text_size(SMALL_SIZE).text_color(theme.muted).truncate().child(text.into())
+}
+
+/// A name with its value below.
+pub fn fact(name: &'static str, value: impl IntoElement, theme: &Theme) -> Div {
+    div().flex().flex_col().gap(px(2.)).min_w_0().child(small(name, theme)).child(value)
 }
 
 /// A share from 0 to 1.
-pub fn bar(share: f32, color: Hsla, look: &Look) -> Div {
+pub fn bar(share: f32, color: Hsla, theme: &Theme) -> Div {
     div()
         .relative()
-        .h(px(4.0))
-        .rounded_full()
-        .bg(look.theme.border)
-        .child(div().h_full().rounded_full().w(relative(share.clamp(0.0, 1.0))).bg(color))
+        .h(px(4.))
+        .bg(theme.border)
+        .child(div().h_full().w(relative(share.clamp(0., 1.))).bg(color))
 }
 
 /// A path keeps its end when it is shortened, because that part tells folders apart.
-pub fn path(text: impl Into<SharedString>, look: &Look) -> Div {
+pub fn path(text: String, theme: &Theme) -> Div {
     div()
-        .min_w(px(0.0))
+        .min_w_0()
         .overflow_hidden()
         .whitespace_nowrap()
         .text_ellipsis_start()
-        .font_family(look.path_font.clone())
+        .font_family(theme.fonts.monospace)
         .text_size(SMALL_SIZE)
-        .text_color(look.theme.secondary_text)
-        .child(text.into())
-}
-
-/// Shows text while the pointer rests on an element.
-pub trait Explained: StatefulInteractiveElement + Sized {
-    fn explained(self, text: impl Into<SharedString>, look: &Look) -> Self {
-        let tooltip = Tooltip { text: text.into(), theme: look.theme, font: look.interface_font.clone() };
-        self.tooltip(move |_: &mut Window, cx: &mut App| -> AnyView {
-            let tooltip = tooltip.clone();
-            cx.new(|_| tooltip).into()
-        })
-    }
-}
-
-impl Explained for Stateful<Div> {}
-
-#[derive(Clone)]
-struct Tooltip {
-    text: SharedString,
-    theme: Theme,
-    font: SharedString,
-}
-
-impl Render for Tooltip {
-    fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
-        div()
-            .max_w(px(360.0))
-            .font_family(self.font.clone())
-            .px_2()
-            .py_1()
-            .rounded(px(6.0))
-            .border_1()
-            .border_color(self.theme.border)
-            .bg(self.theme.surface)
-            .text_size(BODY_SIZE)
-            .line_height(LINE_HEIGHT)
-            .text_color(self.theme.text)
-            .child(self.text.clone())
-    }
+        .text_color(theme.muted)
+        .child(text)
 }

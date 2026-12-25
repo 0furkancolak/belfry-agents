@@ -41,9 +41,17 @@ impl ThemeChoice {
             Self::Dark => Self::Automatic,
         }
     }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Automatic => "system",
+            Self::Light => "light",
+            Self::Dark => "dark",
+        }
+    }
 }
 
-/// Whether the selected lane shows its details.
+/// Whether the details of the selected agent are shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Expansion {
     Closed,
@@ -89,7 +97,7 @@ impl WindowState {
             grouping: Grouping::None,
             filter: Filter::default(),
             range: TimeRange::TwoHours,
-            expansion: Expansion::Closed,
+            expansion: Expansion::Open,
             settings: Settings::default(),
             settings_problem: None,
             usage: None,
@@ -189,7 +197,7 @@ impl WindowState {
         self.change_filter(|filter| filter.folder = if filter.folder.is_some() { None } else { folder });
     }
 
-    /// Opens the lane, or closes it when it is open already.
+    /// Shows the details of an agent, or hides them when they are shown already.
     pub fn activate(&mut self, index: usize) {
         if self.selected == Some(index) {
             self.toggle_expansion();

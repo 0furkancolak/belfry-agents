@@ -1,12 +1,15 @@
 //! Draws the window and passes clicks and keys on to its state.
 
-mod controls;
-mod expansion;
-mod header;
-mod lanes;
+mod details;
+mod filters;
+mod list;
+mod menu;
 mod messages;
 mod mini;
 mod search_field;
+mod status_bar;
+mod summary;
+mod toolbar;
 mod track;
 mod usage;
 mod widgets;
@@ -18,21 +21,22 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
-    ClipboardItem, Context, Div, FocusHandle, FontFeatures, Pixels, ScrollHandle, SharedString,
+    AnyElement, ClipboardItem, Context, Div, FocusHandle, FontFeatures, Pixels, ScrollHandle, SharedString,
     SystemNotification, Window, WindowHandle, div, prelude::*, px,
 };
 use jiff::tz::TimeZone;
 
 use super::announcer::Announcer;
-use super::layout::{Layout, UsagePanel};
+use super::fonts::Fonts;
+use super::layout::{DetailsPlace, Layout, SummaryStyle, UsagePanel};
 use super::search::SearchText;
-use super::state::{Line, WindowState};
+use super::state::{Expansion, Line, WindowState};
 use super::theme::Theme;
 use super::{
-    APPLICATION_NAME, ChangeTheme, ChangeTimeRange, ClearFilters, CopyFolder, ExportCsv, FocusNext,
-    FocusPrevious, FocusSearch, ReverseOrder, SelectNext, SelectPrevious, ShowFolder, ShowNextStatus,
-    ShowNextTool, SortNextColumn, SortPreviousColumn, ToggleDetails, ToggleFolder, ToggleGrouping,
-    ToggleMiniWindow, open_mini_window, open_window, platform,
+    APPLICATION_NAME, ChangeTheme, ChangeTimeRange, ClearFilters, CloseWindow, CopyFolder, ExportCsv,
+    FocusNext, FocusPrevious, FocusSearch, ReverseOrder, SelectNext, SelectPrevious, ShowFolder,
+    ShowNextStatus, ShowNextTool, SortNextColumn, SortPreviousColumn, ToggleDetails, ToggleDetailsInList,
+    ToggleFolder, ToggleGrouping, ToggleMenu, ToggleMiniWindow, WindowFailure, open_mini_window, open_window,
 };
 use crate::alerts::{self, Alert};
 use crate::csv;
@@ -43,19 +47,32 @@ use crate::sessions::usage::Usage;
 use crate::table::Column;
 pub use mini::MiniView;
 
-const TITLE_SIZE: Pixels = px(24.0);
-const TITLE_LINE_HEIGHT: Pixels = px(32.0);
-const SECTION_SIZE: Pixels = px(14.0);
-const BODY_SIZE: Pixels = px(13.0);
-const SMALL_SIZE: Pixels = px(12.0);
-const LINE_HEIGHT: Pixels = px(20.0);
-const MARGIN: Pixels = px(16.0);
+const LINE_HEIGHT: Pixels = px(18.0);
 const NOTICE_TIME: Duration = Duration::from_secs(4);
 const NO_FILE_DIALOG: &str = "This desktop has no file dialog. \"belfry-agents --csv\" prints the same.";
 const EXPORT_NAME: &str = "agents.csv";
-/// What the lanes can be sorted by.
+/// What the list can be sorted by.
 const SORT_COLUMNS: [Column; 6] =
     [Column::Status, Column::Memory, Column::Cpu, Column::Running, Column::LastActivity, Column::Folder];
+
+/// The menu behind the last button of the toolbar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum MenuState {
+    Closed,
+    Open,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum NoticeKind {
+    Done,
+    Problem,
+}
+
+/// What the last action did.
+struct Notice {
+    kind: NoticeKind,
+    text: SharedString,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Monitoring {
@@ -68,8 +85,7 @@ pub struct MonitorView {
     monitoring: Monitoring,
     pub(super) main_window: Option<WindowHandle<MonitorView>>,
     pub(super) mini_window: Option<WindowHandle<MiniView>>,
-    interface_font: SharedString,
-    path_font: SharedString,
+    fonts: Fonts,
     zone: TimeZone,
     focus: FocusHandle,
     search: SearchText,
@@ -77,31 +93,27 @@ pub struct MonitorView {
     drawn_search: Rc<RefCell<Option<search_field::DrawnText>>>,
     list_scroll: ScrollHandle,
     announcer: Announcer,
-    /// What the last action did, for a few seconds.
-    notice: Option<SharedString>,
+    menu: MenuState,
+    /// Shown for a few seconds.
+    notice: Option<Notice>,
     notices_shown: usize,
 }
 
 /// What every part of the window needs for drawing.
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 struct Look {
     theme: Theme,
     layout: Layout,
-    interface_font: SharedString,
-    path_font: SharedString,
-    window_width: f32,
 }
 
 impl MonitorView {
     pub fn new(state: WindowState, cx: &mut Context<Self>) -> Self {
-        let installed_fonts = cx.text_system().all_font_names();
         Self {
             state,
             monitoring: Monitoring::Running,
             main_window: None,
             mini_window: None,
-            interface_font: platform::interface_font(&installed_fonts).into(),
-            path_font: platform::path_font(&installed_fonts).into(),
+            fonts: Fonts::choose(&cx.text_system().all_font_names()),
             zone: TimeZone::system(),
             focus: cx.focus_handle(),
             search: SearchText::default(),
@@ -109,6 +121,7 @@ impl MonitorView {
             drawn_search: Rc::default(),
             list_scroll: ScrollHandle::new(),
             announcer: Announcer::default(),
+            menu: MenuState::Closed,
             notice: None,
             notices_shown: 0,
         }
@@ -172,13 +185,48 @@ impl MonitorView {
         }
     }
 
+    /// Closes the menu first, because Escape does both.
+    fn cancel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.menu {
+            MenuState::Open => self.close_menu(cx),
+            MenuState::Closed => self.clear_filters(window, cx),
+        }
+    }
+
+    fn close_menu(&mut self, cx: &mut Context<Self>) {
+        self.menu = MenuState::Closed;
+        cx.notify();
+    }
+
+    /// A focused button gets the key instead.
+    fn toggle_details_in_list(
+        &mut self,
+        _: &ToggleDetailsInList,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.focus.is_focused(window) {
+            self.change(WindowState::toggle_expansion, cx);
+        } else {
+            cx.propagate();
+        }
+    }
+
+    fn toggle_menu(&mut self, cx: &mut Context<Self>) {
+        self.menu = match self.menu {
+            MenuState::Closed => MenuState::Open,
+            MenuState::Open => MenuState::Closed,
+        };
+        cx.notify();
+    }
+
     fn clear_filters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.state.change_filter(|filter| *filter = Filter::default());
         self.clear_search(window, cx);
     }
 
-    fn notify_user(&mut self, text: impl Into<SharedString>, cx: &mut Context<Self>) {
-        self.notice = Some(text.into());
+    fn notify_user(&mut self, kind: NoticeKind, text: impl Into<SharedString>, cx: &mut Context<Self>) {
+        self.notice = Some(Notice { kind, text: text.into() });
         self.notices_shown += 1;
         let shown = self.notices_shown;
         cx.notify();
@@ -202,13 +250,15 @@ impl MonitorView {
     fn copy_folder(&mut self, cx: &mut Context<Self>) {
         let Some(folder) = self.selected_folder().map(|folder| folder.display().to_string()) else { return };
         cx.write_to_clipboard(ClipboardItem::new_string(folder));
-        self.notify_user("Folder path copied", cx);
+        self.notify_user(NoticeKind::Done, "Folder path copied", cx);
     }
 
     fn show_folder(&mut self, cx: &mut Context<Self>) {
         match self.selected_folder() {
             Some(folder) if folder.exists() => cx.reveal_path(folder),
-            Some(_) => self.notify_user("The folder does not exist any more", cx),
+            Some(_) => {
+                self.notify_user(NoticeKind::Problem, "The folder does not exist any more", cx);
+            }
             None => {}
         }
     }
@@ -220,15 +270,15 @@ impl MonitorView {
         let folder = std::env::home_dir().unwrap_or_default();
         let choice = cx.prompt_for_new_path(&folder, Some(EXPORT_NAME));
         cx.spawn(async move |view, cx| {
-            let notice = match choice.await {
+            let (kind, notice) = match choice.await {
                 Ok(Ok(Some(path))) => match std::fs::write(&path, text) {
-                    Ok(()) => format!("Saved {}", path.display()),
-                    Err(error) => format!("Cannot save the file: {error}"),
+                    Ok(()) => (NoticeKind::Done, format!("Saved {}", path.display())),
+                    Err(error) => (NoticeKind::Problem, format!("Cannot save the file: {error}")),
                 },
                 Ok(Ok(None)) | Err(_) => return,
-                Ok(Err(_)) => NO_FILE_DIALOG.to_owned(),
+                Ok(Err(_)) => (NoticeKind::Problem, NO_FILE_DIALOG.to_owned()),
             };
-            let _ = view.update(cx, |view, cx| view.notify_user(notice, cx));
+            let _ = view.update(cx, |view, cx| view.notify_user(kind, notice, cx));
         })
         .detach();
     }
@@ -248,7 +298,7 @@ impl MonitorView {
         // The large window shows this view, so it can only be reached after this update.
         cx.defer(move |cx| {
             if open.update(cx, |_, window, _| window.activate_window()).is_err() {
-                open_window(view, None, cx);
+                open_window(view, WindowFailure::IsReported, cx);
             }
         });
     }
@@ -256,51 +306,72 @@ impl MonitorView {
     fn look(&self, window: &Window) -> Look {
         let size = window.viewport_size();
         Look {
-            theme: Theme::choose(self.state.theme, window.appearance()),
-            layout: Layout::for_window(size.width.into(), size.height.into()),
-            interface_font: self.interface_font.clone(),
-            path_font: self.path_font.clone(),
-            window_width: size.width.into(),
+            theme: Theme::new(self.state.theme, window.appearance(), self.fonts),
+            layout: Layout::for_window(size.width.into(), size.height.into(), self.state.expansion),
         }
     }
 
-    fn content(&self, look: &Look, window: &Window, cx: &mut Context<Self>) -> Div {
-        let content = div().flex_1().min_h(px(0.0)).flex().flex_col();
+    fn content(&self, look: &Look, cx: &mut Context<Self>) -> Div {
+        let content = div().flex_1().min_h_0().flex().flex_col().bg(look.theme.panel);
         let Some(snapshot) = self.state.snapshot() else {
             return content.child(match self.monitoring {
-                Monitoring::Running => messages::loading(look).into_any_element(),
-                Monitoring::Stopped => messages::failed(look).into_any_element(),
+                Monitoring::Running => messages::loading(look),
+                Monitoring::Stopped => messages::failed(look),
             });
         };
+        let problem = self.state.settings_problem.as_deref();
         let alerts = self.alerts();
-        let is_stopped = self.monitoring == Monitoring::Stopped;
-        let has_usage_panel = look.layout.usage == UsagePanel::Shown;
         content
-            .p(MARGIN)
-            .gap_3()
-            .child(header::render(&self.state, snapshot, look, cx))
-            .when(is_stopped, |content| content.child(messages::stopped_banner(look)))
-            .children(
-                self.state
-                    .settings_problem
-                    .as_deref()
-                    .map(|problem| messages::settings_problem(problem, look)),
-            )
+            .child(filters::render(&self.state, look, cx))
+            .when(self.monitoring == Monitoring::Stopped, |content| content.child(messages::stopped(look)))
+            .children(problem.map(|problem| messages::settings_problem(problem, look)))
             .when(!alerts.is_empty(), |content| content.child(messages::alerts(&alerts, look)))
-            .child(controls::render(self, look, window, cx))
+            .child(self.panels(snapshot, look, cx))
+    }
+
+    /// The list, and the details where they have room.
+    fn panels(&self, snapshot: &Snapshot, look: &Look, cx: &mut Context<Self>) -> Div {
+        let panels = div().flex_1().min_h_0().flex();
+        let details = self.details(look, cx);
+        match (look.layout.details, details) {
+            (_, None) => panels.child(self.main_panel(snapshot, look, cx)),
+            (DetailsPlace::Beside, Some(details)) => {
+                panels.child(self.main_panel(snapshot, look, cx)).child(details)
+            }
+            (DetailsPlace::Below, Some(details)) => {
+                panels.flex_col().child(self.main_panel(snapshot, look, cx)).child(details)
+            }
+            (DetailsPlace::InsteadOfList, Some(details)) => panels.child(details),
+        }
+    }
+
+    fn details(&self, look: &Look, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let row = self.state.selected_row().filter(|_| self.state.expansion == Expansion::Open)?;
+        Some(details::render(&self.state, row, look, cx).into_any_element())
+    }
+
+    fn main_panel(&self, snapshot: &Snapshot, look: &Look, cx: &mut Context<Self>) -> Div {
+        let panel = div().flex_1().min_w_0().min_h_0().flex().flex_col();
+        let has_summary = look.layout.summary != SummaryStyle::Hidden && !snapshot.rows.is_empty();
+        panel
+            .when(has_summary, |panel| panel.child(summary::render(&self.state, snapshot, look)))
             .child(if snapshot.rows.is_empty() {
-                div().flex_1().min_h(px(0.0)).child(messages::no_agents(look)).into_any_element()
+                messages::no_agents(look).into_any_element()
             } else {
-                lanes::render(self, look, cx).into_any_element()
+                list::render(self, look, cx).into_any_element()
             })
-            .when(has_usage_panel, |content| content.child(usage::render(&self.state, look)))
+            .when(look.layout.usage == UsagePanel::Shown, |panel| {
+                panel.child(usage::render(&self.state, look))
+            })
     }
 
     /// Everything that can be done with the keyboard outside the search field.
     fn with_shortcuts(&self, window_content: Div, cx: &mut Context<Self>) -> Div {
         let window_content = with_state_shortcuts(window_content, cx);
         window_content
-            .on_action(cx.listener(|view, _: &ClearFilters, window, cx| view.clear_filters(window, cx)))
+            .on_action(cx.listener(|view, _: &ClearFilters, window, cx| view.cancel(window, cx)))
+            .on_action(cx.listener(Self::toggle_details_in_list))
+            .on_action(cx.listener(|view, _: &ToggleMenu, _, cx| view.toggle_menu(cx)))
             .on_action(cx.listener(|view, _: &ToggleMiniWindow, _, cx| view.toggle_mini_window(cx)))
             .on_action(cx.listener(|view, _: &ExportCsv, _, cx| view.export_csv(cx)))
             .on_action(cx.listener(|view, _: &CopyFolder, _, cx| view.copy_folder(cx)))
@@ -308,20 +379,6 @@ impl MonitorView {
             .on_action(cx.listener(|view, _: &FocusSearch, window, cx| view.search_focus.focus(window, cx)))
             .on_action(|_: &FocusNext, window, cx| window.focus_next(cx))
             .on_action(|_: &FocusPrevious, window, cx| window.focus_prev(cx))
-    }
-
-    fn notice(&self, look: &Look) -> Option<impl IntoElement + use<>> {
-        let text = self.notice.clone()?;
-        let bubble = div()
-            .max_w_full()
-            .px_3()
-            .py_2()
-            .rounded(px(8.0))
-            .bg(look.theme.text)
-            .text_color(look.theme.background)
-            .truncate()
-            .child(text);
-        Some(div().absolute().bottom_4().left_4().right_4().flex().justify_center().child(bubble))
     }
 }
 
@@ -358,28 +415,34 @@ fn equal_digits() -> FontFeatures {
     FontFeatures(Arc::new(vec![("tnum".to_owned(), 1)]))
 }
 
-/// Fonts and colours that both windows share.
+/// Fonts, colours and the shortcut for closing, which both windows share.
 fn window_base(look: &Look) -> Div {
     div()
         .size_full()
         .flex()
         .flex_col()
-        .font_family(look.interface_font.clone())
+        .font_family(look.theme.fonts.text)
         .font_features(equal_digits())
-        .text_size(BODY_SIZE)
+        .text_size(widgets::BODY_SIZE)
         .line_height(LINE_HEIGHT)
-        .bg(look.theme.background)
+        .bg(look.theme.window)
         .text_color(look.theme.text)
+        .on_action(|_: &CloseWindow, window, _| window.remove_window())
 }
 
 impl Render for MonitorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let look = self.look(window);
-        let content = self.content(&look, window, cx);
+        let toolbar = toolbar::render(self, &look, window, cx);
+        let content = self.content(&look, cx);
+        let status_bar = status_bar::render(self, &look, cx);
+        let menu = (self.menu == MenuState::Open).then(|| menu::render(&self.state, &look, cx));
         self.with_shortcuts(window_base(&look), cx)
             .track_focus(&self.focus)
             .relative()
+            .child(toolbar)
             .child(content)
-            .children(self.notice(&look))
+            .child(status_bar)
+            .children(menu)
     }
 }
