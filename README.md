@@ -6,9 +6,7 @@
 
 Bilgisayarda açık olan Claude Code ve Codex süreçlerini gösterir: hangisi çalışıyor, hangisi sizi bekliyor olabilir, ne kadar bellek, CPU ve token kullanıyor. Yalnızca okur. Mesaj içeriğini göstermez ve saklamaz, oturumları durdurmaz.
 
-![belfry-agents penceresi, koyu tema, uydurma verilerle](docs/ekran-koyu.png)
-
-![belfry-agents penceresi, açık tema, uydurma verilerle](docs/ekran.png)
+![belfry-agents penceresi, açık renkler, uydurma verilerle: ortada ajan listesi ve son 7 gün, sağda seçili ajanın ayrıntıları](docs/ekran.png)
 
 ## Kurulum
 
@@ -66,7 +64,7 @@ Total 1.0 GiB of 16.0 GiB (6.5%)
 
 Değerler `--interval=3` biçiminde de yazılabilir.
 
-**Canlı ekran.** Dar terminalde sığmayan sütunlar gizlenir ve kaç sütunun gizlendiği alt satırda yazar; sayılar yarım gösterilmez. Uzun klasör adları `…` ile kısaltılır. Sıralama değişse de seçim aynı süreçte kalır, süreç biterse yakındaki satıra geçer.
+**Canlı ekran.** Dar terminalde sığmayan sütunlar gizlenir ve kaç sütunun gizlendiği alt satırda yazar; sayılar yarım gösterilmez. Uzun klasör adları `…` ile kısaltılır. Terminal penceresi kapanırsa program da biter. Sıralama değişse de seçim aynı süreçte kalır, süreç biterse yakındaki satıra geçer.
 
 | Tuş | Canlı ekrandaki işi |
 | --- | --- |
@@ -77,31 +75,39 @@ Değerler `--interval=3` biçiminde de yazılabilir.
 | `f` | Yalnızca bir durumu gösterir: bekleyen, çalışan, boşta, bilinmeyen, hepsi |
 | `q`, `Esc` veya `Ctrl+C` | Çıkar |
 
-**Pencere.** Üstteki satır bütün ajanları özetler; bir parçasına tıklanınca yalnızca o durumdaki ajanlar kalır. Yanındaki göstergelerde bellek (çizgi uyarı eşiğidir), CPU, dakikadaki token, toplam token ve fiyat yazdıysanız tahmini tutar bulunur.
+**Pencere.** Üstte arama, onun altında süzgeçler durur: durumlar ajan sayılarıyla, programlar ve etkinlik çizgisinin zaman aralığı. Süzgecin altındaki satır bütün ajanların toplamını gösterir: bellek (çubuktaki çizgi uyarı eşiğidir), CPU, dakikadaki yeni token, toplam token ve fiyat yazdıysanız tahmini tutar.
 
-Her ajan ortak bir zaman ekseninde bir şerittir. Yeşil bloklar çalıştığı, kırmızı blok sizi bekliyor olabileceği zamandır, mavi çubuklar yeni token'lardır. Çubukların ölçeği bütün şeritlerde aynıdır. Şeride tıklanınca CPU ve bellek grafikleri, token dağılımı, modeller ve klasör düğmeleri açılır. En altta son 7 günün yeni token'ları vardır; açık renkli kısım Codex'in payıdır.
+- **Liste:** Her satır bir ajandır: proje klasörü, program, durum, etkinlik, token, bellek, CPU ve çalışma süresi. Sütun başlığına tıklayınca liste ona göre sıralanır. Etkinlik çizgisinde gri bloklar çalıştığı, sarı blok sizi bekliyor olabileceği zamandır, mavi çubuklar yeni token'lardır. Çubukların ölçeği bütün satırlarda aynıdır.
+- **Ayrıntılar:** Seçili ajanın durumu, CPU ve bellek grafikleri, token dağılımı, modelleri ve klasör düğmeleri sağda durur. Araç çubuğundaki düğme veya `Enter` paneli gizler ve gösterir.
+- **Son 7 gün:** Listenin altında gün gün yeni token'lar vardır; gri kısım Codex'in payıdır.
+- **Menü:** Sağ üstteki üç noktalı düğmede CSV kaydetme, gruplama, küçük pencere ve renk seçimi gibi komutlar bulunur. macOS'ta aynı komutlar menü çubuğundaki File ve View menülerinde de vardır.
 
-Pencere daralınca düğmelerin yazıları kalkar ve şerit adın altına iner. Çok dar pencerede gruplama ve CSV düğmeleri, alçak pencerede göstergeler ve 7 günlük özet gizlenir; gruplama ve CSV tuşları çalışmaya devam eder.
+Dar pencerede ayrıntılar listenin altına iner, pencere hem dar hem alçaksa listenin yerini alır. Yer azaldıkça bazı sütunlar, toplamlar ve 7 günlük özet gizlenir; gizlenen süzgeçler menüden ve tuşlarla kullanılabilir. Renkler sistemin açık veya koyu temasını izler, menüden elle de seçilebilir. Elle seçilen renk kaydedilmez.
 
-**Mini pencere.** `M` ile açılan küçük pencere kaç ajanın çalıştığını ve beklediğini, bekleyenlerin adını ve belleği gösterir. Büyük pencere kapatılsa da açık kalır ve onu yeniden açabilir. macOS'ta bütün pencerelerin üstünde kalması beklenir (denenmedi), Linux'ta yalnızca programın kendi büyük penceresinin üstünde kalır.
+![belfry-agents penceresi, koyu renkler, uydurma verilerle](docs/ekran-koyu.png)
+
+**Küçük pencere.** `M` ile açılan küçük pencere kaç ajanın çalıştığını ve beklediğini, bekleyenlerin adını ve belleği gösterir. Büyük pencere kapatılsa da açık kalır ve onu yeniden açabilir. macOS'ta diğer pencerelerin üstünde açılır, Linux'ta yalnızca programın kendi büyük penceresinin üstünde kalır.
 
 | Tuş | Penceredeki işi |
 | --- | --- |
-| Yukarı, Aşağı veya `K`, `J` | Şerit seçer |
-| `Enter` | Seçili şeridi açar ve kapatır |
+| Yukarı, Aşağı veya `K`, `J` | Satır seçer |
+| `Enter` veya `Cmd+I` | Ayrıntıları gösterir ve gizler |
 | Sol, Sağ | Sıralamayı değiştirir: durum, bellek, CPU, süre, son hareket, klasör |
 | `R` | Sırayı ters çevirir |
-| `F`, `A`, `D` | Duruma, programa, seçili klasöre göre süzer |
+| `F`, `A`, `D` | Duruma, programa, seçili klasöre göre süzer (`A` için `Cmd+P`, `D` için `Cmd+D` de olur) |
 | `Esc` | Bütün filtreleri kaldırır |
-| `Z` | Zaman aralığını değiştirir: 30 dakika, 2, 8 ve 24 saat |
-| `G` | Klasöre göre gruplar |
-| `C`, `O` | Seçili klasörün yolunu kopyalar, klasörü dosya yöneticisinde (macOS'ta Finder) gösterir |
-| `E` | Görünen ajanları CSV olarak kaydeder |
-| `M` | Mini pencereyi açar ve kapatır |
-| `T` | Temayı değiştirir: koyu, sistem, açık |
-| `/` veya `Cmd+F`, `Ctrl+F` | Aramaya geçer. `Enter` şeritlere döner, `Esc` aramayı temizler. Seçme, kopyalama, kesme ve yapıştırma çalışır. |
+| `Z` veya `Cmd+R` | Zaman aralığını değiştirir: 30 dakika, 2, 8 ve 24 saat |
+| `G` veya `Cmd+G` | Klasöre göre gruplar |
+| `C`, `O` veya `Shift+Cmd+C`, `Shift+Cmd+R` | Seçili klasörün yolunu kopyalar, klasörü dosya yöneticisinde (macOS'ta Finder) gösterir |
+| `E` veya `Cmd+E` | Görünen ajanları CSV olarak kaydeder |
+| `M` veya `Shift+Cmd+M` | Küçük pencereyi açar ve kapatır |
+| `T` veya `Cmd+T` | Renkleri değiştirir: sistem, açık, koyu |
+| `/` veya `Cmd+F` | Aramaya geçer. `Enter` listeye döner, `Esc` aramayı temizler. Seçme, kopyalama, kesme ve yapıştırma çalışır. |
 | `Tab`, `Enter` | Düğmeler arasında gezer, seçer |
-| `Cmd+Q` veya `Ctrl+Q` | Çıkar. Son pencere kapanınca da program biter. |
+| `Cmd+W` | Etkin pencereyi kapatır. Son pencere kapanınca program biter. |
+| `Cmd+Q` | Çıkar |
+
+Linux'ta `Cmd` yerine `Ctrl` kullanılır.
 
 ## Ayarlar
 
@@ -154,8 +160,9 @@ Zaman çizgisinde, yanıt sürerken 5 dakikaya kadar olan aralar çalışma say�
 
 ## Sınırlar
 
-- **macOS'ta denenmedi.** Terminal sürümü `aarch64-apple-darwin` hedefi için `cargo clippy` kontrolünden geçti, ama bir Mac'te bağlanmadı ve çalıştırılmadı. Pencerenin macOS derlemesi hiç denetlenmedi. Uygulama paketi (`.app`), simgesi, imzası ve çift tıklama da bir Mac'te denenmedi; yalnızca aynı klasör yapısından argümansız açılış Linux'ta denendi.
-- **Gerçek Codex ile denenmedi.** Codex okuyucusu, herkese açık anlatımlardaki biçime göre yazıldı ve uydurma dosyalarla test edildi. Claude Code tarafı Linux'ta çalışan gerçek bir süreçle denendi.
+- **macOS'ta denenenler** (macOS 27.3, Apple M4): Bütün komut satırı kipleri, canlı ekran ve pencere. Süreç listesi, alt süreçlerle birlikte bellek ve çalışma süresi `ps` ile, klasörler `lsof` ile karşılaştırıldı. Yazılmakta olan, bozuk, okunamayan ve 280 MB'lık oturum dosyaları, 3000 dosya ve 256 açık dosya sınırı uydurma verilerle denendi. Terminalin kapanması, sinyaller ve `nohup` gibi SIGHUP'ın yok sayılması denendi. Pencerede açık ve koyu renkler, Retina ekran, küçük boyutlar, menü çubuğu, `Cmd` kısayolları ve küçük pencere denendi; son pencere kapanınca program da bitti.
+- **macOS'ta denenmeyenler:** Fareyle tıklama ve sürükleme, sistem bildirimleri, klasörü Finder'da gösterme, yolu panoya kopyalama, CSV dosyasının kaydedilmesi (kaydetme penceresinin açıldığı görüldü), tam ekran ve program açıkken sistem temasının değişmesi.
+- **Gerçek Codex ile denenmedi.** Codex okuyucusu, herkese açık anlatımlardaki biçime göre yazıldı ve uydurma dosyalarla test edildi. Claude Code tarafı gerçek süreçlerle denendi.
 - Oturum dosyalarının ve süreç kaydının biçimi belgelenmemiştir. Biçim değişirse değerler `unknown` olabilir veya tanınmayan satırlar yüzünden eksik kalabilir.
 - `by folder` yanılabilir: aynı klasörde kısa süre önce kapanmış başka bir oturumun dosyası tek adaysa o gösterilir.
 - Codex'te süreç kaydı kullanılmadığı için aynı klasörde birden fazla Codex süreci veya etkin dosya varsa sonuç `unknown` olur. Codex'in alt ajanları da ayrı dosya yazabildiği için buna yol açabilir.
@@ -164,10 +171,10 @@ Zaman çizgisinde, yanıt sürerken 5 dakikaya kadar olan aralar çalışma say�
 - Tutar bir tahmindir. Önbelleğe yazılan girdi, girdi fiyatıyla hesaplanır; indirimler ve abonelikler hesaba katılmaz.
 - Eski oturum dosyaları silinmişse 7 günlük özette o kullanım eksik kalır. Çok sayıda dosya varsa ilk hesap zaman alır. Codex'te dallanan oturumlar aynı kullanımı iki dosyada taşıyorsa iki kez sayılabilir.
 - Terminal ekranında zaman çizgisi, tutar ve model yoktur; bunlar pencerede, `--csv` ve `--json` çıktısındadır (tutar JSON'da yoktur).
-- Sistem bildirimleri, klasörü dosya yöneticisinde gösterme ve CSV kaydetme penceresi denenmedi, çünkü deneme ortamında masaüstü hizmetleri yoktu. macOS bildirimleri yalnızca uygulama paketinden (`.app`) kabul ettiği için `cargo` ile kurulan programda görünmeyebilir. Dosya penceresi açılamazsa program `--csv` seçeneğini önerir.
+- Sistem bildirimleri, klasörü dosya yöneticisinde gösterme ve CSV kaydetme penceresi Linux'ta da denenmedi, çünkü deneme ortamında masaüstü hizmetleri yoktu. macOS bildirimleri yalnızca uygulama paketinden (`.app`) kabul ettiği için `cargo` ile kurulan programda görünmeyebilir. Dosya penceresi açılamazsa program `--csv` seçeneğini önerir.
 - Arama alanında imleç kelime kelime ilerletilemez, geri alma yoktur.
 - Penceredeki CPU ve bellek geçmişi program açıkken birikir, kaydedilmez.
-- Pencere Linux'ta X11 ile (Xvfb) denendi. Wayland'da ve gerçek ekran kartıyla denenmedi. X sunucusuna bağlanılamazsa GPUI programı hata iletisiyle sonlandırır.
+- Pencerenin eski görünümü Linux'ta X11 ile (Xvfb) denendi. Bugünkü görünüm ve ekran sunucusuna ulaşılamadığında verilen hata iletisi Linux'ta henüz çalıştırılmadı; hata iletisinin testleri CI'da çalışır. Wayland'da ve gerçek ekran kartıyla denenmedi.
 - Token sayıları oturum dosyasının tamamına aittir. Sürdürülen bir oturumda sürecin başlamasından önceki kullanım da görünür.
 - `CLAUDE_CONFIG_DIR` ve `CODEX_HOME`, izlenen sürecin değil bu programın ortamından okunur. Çift tıklamayla açılan program, kabuk ayarlarınızdaki değerleri görmez ve varsayılan klasörlere bakar.
 - Bellek, süreçlerin RSS değerlerinin toplamıdır. Ortak kullanılan sayfalar birden fazla sayılabilir.

@@ -6,7 +6,7 @@
 
 Shows the Claude Code and Codex processes that are running on your computer: which ones are working, which ones may be waiting for you, and how much memory, CPU and how many tokens they use. It only reads. It never shows or stores message text, and it never stops a session.
 
-![The belfry-agents window with invented data](docs/ekran-koyu.png)
+![The belfry-agents window with invented data: the list of agents and the last 7 days, and the details of the selected agent on the right](docs/ekran.png)
 
 ## Install
 
@@ -48,7 +48,8 @@ The program has no built-in prices. The numbers above are invented.
 
 ## Limits
 
-- It has not been run on macOS yet, and not with real Codex sessions. The window was tried on Linux with X11 only.
+- The terminal commands, the live view and the window were tried on macOS 27.3 (Apple M4). Mouse clicks, notifications, showing a folder in Finder, copying a path and saving a CSV file from the window were not tried there. The current window has not been run on Linux yet.
+- It has not been tried with real Codex sessions.
 - Working and waiting are guesses from the times in the session files and from CPU use.
 - The format of the session files is not documented by their makers and can change. Values that are not known are shown as `unknown`.
 - A value ending in `?` belongs to a session that was guessed by its folder.
