@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>belfry-agents</title>
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#24406f"/>
+      <stop offset="1" stop-color="#0b1526"/>
+    </linearGradient>
+    <linearGradient id="bell" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5fe8c0"/>
+      <stop offset="1" stop-color="#1fb58c"/>
+    </linearGradient>
+  </defs>
+  <!-- The free border and the rounded square follow the icon grid of macOS. -->
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#night)"/>
+  <!-- Tower: roof, ledge, and walls around a round arch -->
+  <g fill="#e9effa">
+    <path d="M512 204 744 384H280Z" stroke="#e9effa" stroke-width="28" stroke-linejoin="round"/>
+    <path fill-rule="evenodd" d="M312 436H712V836H312ZM376 772H648V608a136 136 0 0 0-272 0Z"/>
+    <rect x="264" y="788" width="496" height="60" rx="16"/>
+  </g>
+  <!-- Bell -->
+  <g fill="url(#bell)">
+    <rect x="496" y="468" width="32" height="64"/>
+    <path d="M512 520c52 0 78 36 82 88 3 42 10 62 34 82H396c24-20 31-40 34-82 4-52 30-88 82-88Z"/>
+    <circle cx="512" cy="706" r="34"/>
+  </g>
+</svg>

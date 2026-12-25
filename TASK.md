@@ -1,4 +1,4 @@
-# agent-monitor
+# belfry-agents
 
 Açık Claude ve Codex oturumlarını izler.
 
@@ -9,6 +9,7 @@ Açık Claude ve Codex oturumlarını izler.
 - Read only, and never show or store message content. It does not stop sessions.
 - Session files can be hundreds of megabytes: read them incrementally.
 - A plain mode prints the table once. Test with small invented fixtures, never with real transcripts. Matching a process to a session file is not always possible; describe the limits in the README.
+- An optional GPUI window behind the `gui` feature, which is off by default. It should look like a proper modern desktop application.
 
 ## Done
 

@@ -1,0 +1,32 @@
+[package]
+name = "belfry-agents"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+repository = "https://github.com/0furkancolak/belfry-agents"
+readme = "README.md"
+publish = false
+description = "Shows memory, CPU, running time and token totals of running Claude Code and Codex processes"
+keywords = ["monitor", "tui", "agents", "tokens", "terminal"]
+categories = ["command-line-utilities", "development-tools"]
+
+[features]
+# The window. It needs a newer Rust and many more dependencies, so it is off by default.
+gui = ["dep:gpui", "dep:gpui_platform"]
+
+[dependencies]
+gpui = { version = "0.3.0", default-features = false, optional = true }
+gpui_platform = { version = "0.3.0", default-features = false, features = ["font-kit", "x11", "wayland", "runtime_shaders"], optional = true }
+humantime = "2.4.0"
+jiff = { version = "0.2", default-features = false, features = ["std", "tz-system"] }
+ratatui = { version = "0.30.2", default-features = false, features = ["crossterm"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+signal-hook = "0.4.6"
+sysinfo = { version = "0.40.5", default-features = false, features = ["system"] }
+unicode-width = "0.2.3"
+
+[dev-dependencies]
+nix = { version = "0.32", features = ["term", "signal"] }
+tempfile = "3.27.0"
