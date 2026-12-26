@@ -25,6 +25,8 @@ scoop bucket add 0furkancolak https://github.com/0furkancolak/scoop-bucket
 scoop install belfry-agents
 ```
 
+Installers are on [the page of the latest release](https://github.com/0furkancolak/belfry-agents/releases/latest): `.dmg` for Mac, `-setup.exe` for Windows, `.deb` for Debian and Ubuntu. The Windows file is not signed, so Windows warns when it is opened.
+
 The packages can also be downloaded by hand from the [Releases](https://github.com/0furkancolak/belfry-agents/releases) page.
 
 - **macOS 13 or newer, Apple Silicon and Intel.** Move `belfry-agents.app` to Applications and open it. The same package has a `belfry-agents` program for the terminal. The package is signed and approved by Apple.
@@ -77,6 +79,6 @@ The [Turkish README](README.md) describes every key, how it works, and all limit
 
 ## License
 
-[MIT](LICENSE). Licences of the libraries and icons are in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
+[Apache-2.0](LICENSE). Licences of the libraries and icons are in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
 
 This is an independent project. It is not affiliated with Anthropic or OpenAI. Claude is a product of Anthropic, and Codex is a product of OpenAI.

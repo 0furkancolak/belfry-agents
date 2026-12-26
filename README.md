@@ -25,6 +25,8 @@ scoop bucket add 0furkancolak https://github.com/0furkancolak/scoop-bucket
 scoop install belfry-agents
 ```
 
+Kurulum dosyaları [son sürümün sayfasında](https://github.com/0furkancolak/belfry-agents/releases/latest): Mac için `.dmg`, Windows için `-setup.exe`, Debian ve Ubuntu için `.deb`. Windows dosyası imzasız olduğu için ilk açılışta uyarı çıkar.
+
 Paketler [Releases](https://github.com/0furkancolak/belfry-agents/releases) sayfasından elle de indirilebilir: Mac ve Windows için `.zip`, 64 bit Linux için `.tar.gz`.
 
 - **macOS 13 ve üstü.** Paketteki `belfry-agents.app` Applications klasörüne taşınıp çift tıklanınca pencere açılır. Terminal için aynı paketteki `belfry-agents` programı kullanılabilir. Paket Apple Silicon ve Intel işlemcide çalışır, imzalı ve Apple onaylıdır.
@@ -204,7 +206,7 @@ Zaman çizgisinde, yanıt sürerken 5 dakikaya kadar olan aralar çalışma say�
 
 ## Lisans
 
-[MIT](LICENSE). Kullanılan açık kaynak kitaplıkların lisansları [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt) dosyasındadır. Güvenlik sorunları için [SECURITY.md](SECURITY.md), değişiklikler için [CHANGELOG.md](CHANGELOG.md) okunabilir.
+[Apache-2.0](LICENSE). Kullanılan açık kaynak kitaplıkların lisansları [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt) dosyasındadır. Güvenlik sorunları için [SECURITY.md](SECURITY.md), değişiklikler için [CHANGELOG.md](CHANGELOG.md) okunabilir.
 
 Bu proje bağımsızdır; Anthropic veya OpenAI ile bağlantısı yoktur. Claude, Anthropic'in; Codex, OpenAI'ın ürünüdür.
 

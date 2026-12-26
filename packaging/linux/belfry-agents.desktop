@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=belfry-agents
+Name=Belfry Agents
 Comment=Shows running Claude Code and Codex processes
 Comment[tr]=Açık Claude Code ve Codex süreçlerini gösterir
 Exec=belfry-agents --gui

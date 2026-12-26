@@ -5,7 +5,7 @@
     <key>CFBundleIdentifier</key>
     <string>io.github.0furkancolak.belfry-agents</string>
     <key>CFBundleName</key>
-    <string>belfry-agents</string>
+    <string>Belfry Agents</string>
     <key>CFBundleExecutable</key>
     <string>belfry-agents</string>
     <key>CFBundleIconFile</key>
