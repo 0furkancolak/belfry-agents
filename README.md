@@ -29,7 +29,7 @@ Kurulum dosyaları [son sürümün sayfasında](https://github.com/0furkancolak/
 
 Paketler [Releases](https://github.com/0furkancolak/belfry-agents/releases) sayfasından elle de indirilebilir: Mac ve Windows için `.zip`, 64 bit Linux için `.tar.gz`.
 
-- **macOS 13 ve üstü.** Paketteki `belfry-agents.app` Applications klasörüne taşınıp çift tıklanınca pencere açılır. Terminal için aynı paketteki `belfry-agents` programı kullanılabilir. Paket Apple Silicon ve Intel işlemcide çalışır, imzalı ve Apple onaylıdır.
+- **macOS 13 ve üstü.** Paketteki `Belfry Agents.app` Applications klasörüne taşınıp çift tıklanınca pencere açılır. Terminal için aynı paketteki `belfry-agents` programı kullanılabilir. Paket Apple Silicon ve Intel işlemcide çalışır, imzalı ve Apple onaylıdır.
 - **Linux.** Paketteki program `libxkbcommon-x11-0` paketini ister (Debian ve Ubuntu adı), pencere için ayrıca `libvulkan1 mesa-vulkan-drivers` ve bir yazı tipi. Uygulama menüsüne eklemek için, paketin klasöründe:
 
   ```sh

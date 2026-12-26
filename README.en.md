@@ -29,7 +29,7 @@ Installers are on [the page of the latest release](https://github.com/0furkancol
 
 The packages can also be downloaded by hand from the [Releases](https://github.com/0furkancolak/belfry-agents/releases) page.
 
-- **macOS 13 or newer, Apple Silicon and Intel.** Move `belfry-agents.app` to Applications and open it. The same package has a `belfry-agents` program for the terminal. The package is signed and approved by Apple.
+- **macOS 13 or newer, Apple Silicon and Intel.** Move `Belfry Agents.app` to Applications and open it. The same package has a `belfry-agents` program for the terminal. The package is signed and approved by Apple.
 - **Linux, x86_64.** The packaged program needs `libxkbcommon-x11-0`, and `libvulkan1 mesa-vulkan-drivers` for the window. `belfry-agents.desktop` and `belfry-agents.svg` add it to the application menu.
 - **Windows, x86_64.** Copy `belfry-agents.exe` from the package to a folder on your `PATH`. `belfry-agents --gui` opens the window. The package is not signed, so Windows warns when a copy downloaded by hand is opened.
 - **From source.** Rust 1.95 or newer; the window was tried with Rust 1.101. On Debian and Ubuntu the window also needs `libfontconfig1-dev libxkbcommon-x11-dev libwayland-dev`.
