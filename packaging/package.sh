@@ -8,6 +8,13 @@ cd "$(dirname "$0")/.."
 name=$(sed -n 's/^name = "\(.*\)"/\1/p' Cargo.toml | head -1)
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 target=$(rustc -vV | sed -n 's/^host: //p')
+# One Mac package runs on Apple Silicon and Intel.
+mac_targets=(aarch64-apple-darwin x86_64-apple-darwin)
+exe=""
+case "$target" in
+    *-apple-darwin) target=universal-apple-darwin ;;
+    *-windows-*) exe=.exe ;;
+esac
 folder="$name-$version-$target"
 info_plist=packaging/macos/Info.plist
 cargo_home="${CARGO_HOME:-$HOME/.cargo}"
@@ -34,19 +41,42 @@ make_app() {
     cp "$binary" "$contents/MacOS/$name"
 }
 
+home_folder=$HOME
+source_folder=$PWD
+if [ -n "$exe" ]; then
+    # The compiler and the program write paths with "\", the shell with "/".
+    home_folder=$(cygpath -w "$home_folder")
+    source_folder=$(cygpath -w "$source_folder")
+    cargo_home=$(cygpath -w "$cargo_home")
+fi
 # The compiler writes source paths into the program. They would name the home folder of the builder.
 separator=$'\x1f'
-export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$HOME=/home$separator--remap-path-prefix=$cargo_home=/cargo$separator--remap-path-prefix=$PWD=/source"
-path_map="-ffile-prefix-map=$HOME=/home -ffile-prefix-map=$cargo_home=/cargo -ffile-prefix-map=$PWD=/source"
-export CFLAGS="${CFLAGS:-} $path_map" CXXFLAGS="${CXXFLAGS:-} $path_map"
+export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$home_folder=/home$separator--remap-path-prefix=$cargo_home=/cargo$separator--remap-path-prefix=$source_folder=/source"
+# The C compiler of Windows does not know this option.
+if [ -z "$exe" ]; then
+    path_map="-ffile-prefix-map=$HOME=/home -ffile-prefix-map=$cargo_home=/cargo -ffile-prefix-map=$PWD=/source"
+    export CFLAGS="${CFLAGS:-} $path_map" CXXFLAGS="${CXXFLAGS:-} $path_map"
+fi
 
-cargo build --release --locked ${features[@]+"${features[@]}"}
-binary="${CARGO_TARGET_DIR:-target}/release/$name"
+out="${CARGO_TARGET_DIR:-target}"
+if [ "$target" = universal-apple-darwin ]; then
+    programs=()
+    for mac_target in "${mac_targets[@]}"; do
+        cargo build --release --locked --target "$mac_target" ${features[@]+"${features[@]}"}
+        programs+=("$out/$mac_target/release/$name")
+    done
+    mkdir -p "$out/universal"
+    binary="$out/universal/$name"
+    lipo -create "${programs[@]}" -output "$binary"
+else
+    cargo build --release --locked ${features[@]+"${features[@]}"}
+    binary="$out/release/$name$exe"
+fi
 # This name of the accessibility bus looks like the home folder of root. Not "grep -q", because an
 # early exit would stop sed and make the pipe fail.
 without_bus_name() { LC_ALL=C sed 's|/org/a11y/atspi/accessible/root/||g' "$binary"; }
-for private_path in "$cargo_home/" "$PWD/" "$HOME/"; do
-    if without_bus_name | grep -aF "$private_path" > /dev/null; then
+for private_path in "$cargo_home" "$source_folder" "$home_folder"; do
+    if without_bus_name | grep -aF -e "$private_path/" -e "$private_path\\" > /dev/null; then
         echo "$binary contains the path $private_path" >&2
         exit 1
     fi
@@ -69,6 +99,10 @@ if [ "$(uname)" = Darwin ]; then
     archive="$folder.zip"
     rm -f "dist/$archive"
     ditto -c -k --keepParent "dist/$folder" "dist/$archive"
+elif [ -n "$exe" ]; then
+    archive="$folder.zip"
+    rm -f "dist/$archive"
+    (cd dist && 7z a -bso0 "$archive" "$folder")
 else
     if [ -d packaging/linux ]; then
         cp "packaging/linux/$name.desktop" "dist/$folder/"
@@ -77,5 +111,5 @@ else
     archive="$folder.tar.gz"
     tar -C dist -czf "dist/$archive" "$folder"
 fi
-"dist/$folder/$name" --version
+"dist/$folder/$name$exe" --version
 echo "dist/$archive"

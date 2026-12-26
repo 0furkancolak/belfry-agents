@@ -2,6 +2,8 @@
 
 mod announcer;
 mod chart;
+#[cfg(windows)]
+mod console;
 mod display;
 mod fonts;
 mod history;
@@ -104,6 +106,8 @@ pub fn run(monitor: Monitor, options: &Options, settings: io::Result<Settings>) 
         let problem = "cannot open a window: there is no display (DISPLAY and WAYLAND_DISPLAY are not set)";
         return Err(io::Error::other(problem));
     }
+    #[cfg(windows)]
+    console::close_if_unshared();
     let snapshots = monitor::watch(monitor, options.interval);
     let usage = watch_usage(SessionHomes::from_environment());
     let mut state = WindowState::new(options.warn_percent, options.interval);

@@ -4,7 +4,6 @@
 mod tests;
 
 use std::io;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, TryRecvError};
 use std::thread;
@@ -16,7 +15,6 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::Text;
 use ratatui::widgets::{Cell, Paragraph, Row, Table, TableState};
 use ratatui::{DefaultTerminal, Frame};
-use signal_hook::consts::{SIGHUP, SIGINT, SIGQUIT, SIGTERM};
 
 use crate::alerts::{self, AlertKind};
 use crate::cli::Options;
@@ -26,6 +24,7 @@ use crate::selection::{self, Step};
 use crate::settings::{AlertSettings, Settings};
 use crate::sort::SortOrder;
 use crate::status::Status;
+use crate::stop_request;
 use crate::table::layout::{self, VisibleColumn};
 use crate::table::{self, Cells, Column, MemoryLevel, Side};
 
@@ -39,7 +38,7 @@ const FIRST_READING: &str = "Reading processes and session files...";
 
 /// Restores the terminal on every way out, including errors and signals.
 pub fn run(monitor: Monitor, options: &Options, settings: Settings) -> io::Result<()> {
-    let stop_requested = watch_signals()?;
+    let stop_requested = stop_request::watch()?;
     let snapshots = monitor::watch(monitor, options.interval);
     let mut terminal = ratatui::try_init()?;
     let result = View { alerts: settings.alerts, ..View::new(options.warn_percent) }.show(
@@ -53,14 +52,6 @@ pub fn run(monitor: Monitor, options: &Options, settings: Settings) -> io::Resul
     }
     ratatui::try_restore()?;
     result
-}
-
-fn watch_signals() -> io::Result<Arc<AtomicBool>> {
-    let stop_requested = Arc::new(AtomicBool::new(false));
-    for signal in [SIGTERM, SIGINT, SIGHUP, SIGQUIT] {
-        signal_hook::flag::register(signal, Arc::clone(&stop_requested))?;
-    }
-    Ok(stop_requested)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

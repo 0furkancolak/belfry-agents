@@ -1,4 +1,5 @@
 //! Runs the live view in a pseudo terminal and checks that it leaves the terminal usable.
+#![cfg(unix)]
 
 mod common;
 

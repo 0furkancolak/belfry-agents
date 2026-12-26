@@ -33,7 +33,8 @@ fn future_time_counts_as_now() {
 #[test]
 fn shortens_the_home_folder() {
     let home = Some(Path::new("/home/u"));
-    assert_eq!(folder(Path::new("/home/u/app"), home), "~/app");
+    let expected = if cfg!(windows) { r"~\app" } else { "~/app" };
+    assert_eq!(folder(Path::new("/home/u/app"), home), expected);
     assert_eq!(folder(Path::new("/home/u"), home), "~");
     assert_eq!(folder(Path::new("/home/user2/app"), home), "/home/user2/app");
 }

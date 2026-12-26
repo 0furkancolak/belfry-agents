@@ -39,7 +39,9 @@ fn a_folder_below_home_is_found_by_its_short_and_its_full_path() {
     let snapshot = snapshot();
     let mut row = snapshot.rows[0].clone();
     row.agent.folder = Some(home.join("invented"));
-    for text in ["~/invented".to_owned(), home.join("invented").display().to_string()] {
+    for text in
+        [format!("~{}invented", std::path::MAIN_SEPARATOR), home.join("invented").display().to_string()]
+    {
         let mut filter = Filter::default();
         filter.set_text(&text);
         assert!(filter.matches(&row, snapshot.taken_at), "{text}");

@@ -7,10 +7,9 @@ use std::process::{Output, Stdio};
 use common::{FakeAgent, Home, SECRET_MESSAGE};
 
 fn claude_session(home: &Home) -> String {
-    let folder = home.work_folder();
-    let folder = folder.display();
+    let folder = serde_json::to_string(&home.work_folder()).unwrap();
     format!(
-        r#"{{"type":"user","cwd":"{folder}","timestamp":"2026-01-02T03:04:05Z","message":{{"content":"{SECRET_MESSAGE}"}}}}
+        r#"{{"type":"user","cwd":{folder},"timestamp":"2026-01-02T03:04:05Z","message":{{"content":"{SECRET_MESSAGE}"}}}}
 broken line {SECRET_MESSAGE}
 {{"type":"assistant","timestamp":"2026-01-02T03:04:06Z","message":{{"id":"m","content":"{SECRET_MESSAGE}","usage":{{"input_tokens":1500,"output_tokens":321}}}}}}
 {{"type":"assistant","message":{{"id":"unfinished","#
@@ -18,10 +17,9 @@ broken line {SECRET_MESSAGE}
 }
 
 fn codex_session(home: &Home) -> String {
-    let folder = home.work_folder();
-    let folder = folder.display();
+    let folder = serde_json::to_string(&home.work_folder()).unwrap();
     format!(
-        r#"{{"type":"session_meta","timestamp":"2026-01-02T03:04:05Z","payload":{{"cwd":"{folder}"}}}}
+        r#"{{"type":"session_meta","timestamp":"2026-01-02T03:04:05Z","payload":{{"cwd":{folder}}}}}
 {{"type":"event_msg","timestamp":"2026-01-02T03:04:06Z","payload":{{"type":"token_count","info":{{"total_token_usage":{{"input_tokens":5000,"cached_input_tokens":3000,"output_tokens":654}}}}}}}}
 "#
     )

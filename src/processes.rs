@@ -1,4 +1,4 @@
-//! Reads the operating system's process list. `sysinfo` covers both Linux and macOS.
+//! Reads the operating system's process list. `sysinfo` covers Linux, macOS and Windows.
 
 #[cfg(test)]
 mod tests;
@@ -74,7 +74,8 @@ fn describe(process: &Process, earlier_cpu_time: Option<u64>) -> ProcessInfo {
         pid: process.pid().as_u32(),
         parent: process.parent().map(|parent| parent.as_u32()),
         program: identify(&command),
-        folder: process.cwd().map(Into::into),
+        // Windows reports a folder with a separator at its end, which is not a part of its own.
+        folder: process.cwd().map(|folder| folder.components().collect()),
         memory_bytes: process.memory(),
         cpu_percent: cpu_percent(process, earlier_cpu_time),
         started_at: Duration::from_secs(process.start_time()),

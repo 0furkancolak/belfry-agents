@@ -1,8 +1,9 @@
 //! An invented home folder and a stand-in agent process.
 
 use std::fs;
-use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
+#[cfg(windows)]
+use std::process::Stdio;
 use std::process::{Child, Command};
 
 use tempfile::TempDir;
@@ -21,8 +22,14 @@ impl Home {
     }
 
     /// Canonical, because the operating system reports it that way (macOS links its temporary folder).
+    #[cfg(unix)]
     pub fn work_folder(&self) -> PathBuf {
         self.folder.path().canonicalize().unwrap().join("work")
+    }
+
+    #[cfg(windows)]
+    pub fn work_folder(&self) -> PathBuf {
+        self.folder.path().join("work")
     }
 
     pub fn write(&self, relative_path: &str, content: &str) {
@@ -41,14 +48,32 @@ impl Home {
     }
 }
 
-/// `sleep` that calls itself like an agent. Dropping it stops the process.
+/// `sleep` that calls itself like an agent.
+#[cfg(unix)]
+fn waiting_program(name: &str, _home: &Home) -> Command {
+    use std::os::unix::process::CommandExt;
+
+    let mut command = Command::new("sleep");
+    command.arg0(name).arg("60");
+    command
+}
+
+/// A copy of the command interpreter that is named like an agent and waits for input.
+#[cfg(windows)]
+fn waiting_program(name: &str, home: &Home) -> Command {
+    let program = home.folder.path().join(name).with_extension("exe");
+    fs::copy(std::env::var_os("ComSpec").unwrap(), &program).unwrap();
+    let mut command = Command::new(program);
+    command.args(["/D", "/Q", "/K"]).stdin(Stdio::piped()).stdout(Stdio::null());
+    command
+}
+
+/// A process that looks like an agent. Dropping it stops the process.
 pub struct FakeAgent(Child);
 
 impl FakeAgent {
     pub fn start(name: &str, home: &Home) -> Self {
-        let child =
-            Command::new("sleep").arg0(name).arg("60").current_dir(home.work_folder()).spawn().unwrap();
-        Self(child)
+        Self(waiting_program(name, home).current_dir(home.work_folder()).spawn().unwrap())
     }
 
     pub fn pid(&self) -> u32 {

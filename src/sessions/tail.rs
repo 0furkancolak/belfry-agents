@@ -7,9 +7,10 @@ use std::fs::File;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 use std::ops::ControlFlow;
-use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 use std::time::SystemTime;
+
+use super::file_identity::FileIdentity;
 
 /// Longer lines are skipped so that one line cannot fill the memory. The lines that matter are short.
 pub const MAX_LINE_BYTES: u64 = 16 * 1024 * 1024;
@@ -20,8 +21,7 @@ const FINGERPRINT_BYTES: u64 = 4096;
 /// The state of the file at the last read, to tell appended lines from rewritten content.
 #[derive(Debug, Clone, Copy)]
 struct LastRead {
-    device: u64,
-    inode: u64,
+    identity: FileIdentity,
     length: u64,
     modified: SystemTime,
     /// Hash instead of the bytes themselves, because they can be message text.
@@ -31,7 +31,7 @@ struct LastRead {
 impl LastRead {
     fn still_applies(&self, file: &mut File, offset: u64) -> io::Result<bool> {
         let metadata = file.metadata()?;
-        let is_same_file = (self.device, self.inode) == (metadata.dev(), metadata.ino());
+        let is_same_file = self.identity == FileIdentity::of(file)?;
         let is_shorter = metadata.len() < self.length;
         let changed_without_growing = metadata.len() == self.length && metadata.modified()? != self.modified;
         if !is_same_file || is_shorter || changed_without_growing {
@@ -100,8 +100,7 @@ impl Tail {
         let added = file.by_ref().take(metadata.len().saturating_sub(self.offset));
         self.read_lines(BufReader::new(added), max_line_bytes, on_line)?;
         self.last_read = Some(LastRead {
-            device: metadata.dev(),
-            inode: metadata.ino(),
+            identity: FileIdentity::of(file)?,
             length: metadata.len(),
             modified: metadata.modified()?,
             fingerprint: fingerprint(file, self.offset)?,

@@ -154,3 +154,37 @@ fn chain_of_launchers_shares_one_row() {
 fn shell_wrapper_alone_is_not_an_agent() {
     assert!(find_agents(&[process(10, 1, CLAUDE_WRAPPER)]).is_empty());
 }
+
+#[cfg(windows)]
+#[test]
+fn identifies_programs_of_windows() {
+    let identify_program = |executable: &str, script: &str| {
+        let arguments = [OsStr::new(executable), OsStr::new(script)];
+        let executable = Path::new(executable);
+        identify(&CommandLine {
+            name: executable.file_name().unwrap(),
+            executable: Some(executable),
+            arguments: &arguments,
+        })
+    };
+    let npm = r"C:\Users\u\AppData\Roaming\npm\node_modules";
+    let cases = [
+        (r"C:\Users\u\.local\bin\claude.exe", "--resume".to_owned(), CLAUDE),
+        (r"C:\tools\codex.EXE", "exec".to_owned(), CODEX),
+        (r"C:\nodejs\node.exe", format!(r"{npm}\@anthropic-ai\claude-code\cli.js"), CLAUDE_SCRIPT),
+        (r"C:\nodejs\node.exe", format!(r"{npm}\@openai\codex\bin\codex.js"), CODEX_SCRIPT),
+        (r"C:\Users\u\AppData\Local\AnthropicClaude\app-1.0.0\claude.exe", String::new(), None),
+        (r"C:\Program Files\WindowsApps\Claude_1.0.0.0_x64__x\app\claude.exe", String::new(), None),
+    ];
+    for (executable, script, expected) in cases {
+        assert_eq!(identify_program(executable, &script), expected, "{executable} {script}");
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn a_later_process_with_the_id_of_a_parent_is_not_the_parent() {
+    let late = ProcessInfo { started_at: Duration::from_secs(200), ..process(10, 1, CLAUDE) };
+    let list = find_agents(&[late, process(11, 10, None)]);
+    assert_eq!(list[0].memory_bytes, 10 * MEGABYTE);
+}

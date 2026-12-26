@@ -19,6 +19,7 @@ mod sessions;
 mod settings;
 mod sort;
 mod status;
+mod stop_request;
 mod table;
 mod tui;
 mod usage_table;

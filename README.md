@@ -10,9 +10,24 @@ Bilgisayarda açık olan Claude Code ve Codex süreçlerini gösterir: hangisi �
 
 ## Kurulum
 
-Hazır paketler, yayımlandıklarında [Releases](https://github.com/0furkancolak/belfry-agents/releases) sayfasında bulunur: Apple Silicon Mac için `.zip`, 64 bit Linux için `.tar.gz`.
+**macOS**, [Homebrew](https://brew.sh) ile. Paket Apple Silicon ve Intel işlemcide çalışır:
 
-- **macOS 13 ve üstü.** Paketteki `belfry-agents.app` Applications klasörüne taşınıp çift tıklanınca pencere açılır. Terminal için aynı paketteki `belfry-agents` programı kullanılabilir. Paket Apple tarafından onaylanmamışsa macOS ilk açılışı engeller; System Settings → Privacy & Security altından izin verebilirsiniz.
+```sh
+brew install --cask 0furkancolak/tap/belfry-agents
+```
+
+**Linux** için paket Releases sayfasındadır.
+
+**Windows**, [Scoop](https://scoop.sh) ile:
+
+```powershell
+scoop bucket add 0furkancolak https://github.com/0furkancolak/scoop-bucket
+scoop install belfry-agents
+```
+
+Paketler [Releases](https://github.com/0furkancolak/belfry-agents/releases) sayfasından elle de indirilebilir: Mac ve Windows için `.zip`, 64 bit Linux için `.tar.gz`.
+
+- **macOS 13 ve üstü.** Paketteki `belfry-agents.app` Applications klasörüne taşınıp çift tıklanınca pencere açılır. Terminal için aynı paketteki `belfry-agents` programı kullanılabilir. Paket Apple Silicon ve Intel işlemcide çalışır, imzalı ve Apple onaylıdır.
 - **Linux.** Paketteki program `libxkbcommon-x11-0` paketini ister (Debian ve Ubuntu adı), pencere için ayrıca `libvulkan1 mesa-vulkan-drivers` ve bir yazı tipi. Uygulama menüsüne eklemek için, paketin klasöründe:
 
   ```sh
@@ -22,6 +37,7 @@ Hazır paketler, yayımlandıklarında [Releases](https://github.com/0furkancola
   ```
 
   `~/.local/bin`, oturumunuzun `PATH` değişkeninde olmalıdır.
+- **Windows (x86_64).** Paketteki `belfry-agents.exe`, `PATH` üzerindeki bir klasöre kopyalanabilir. Pencere `belfry-agents --gui` ile açılır. Paket imzasızdır, elle indirilirse Windows ilk açılışta uyarır.
 - **Kaynaktan.** `cargo install --path . --locked --features gui`, penceresiz sürüm için `--features gui` olmadan. Paketi `packaging/package.sh` üretir.
 
 ## Çalıştırma
@@ -86,7 +102,7 @@ Dar pencerede ayrıntılar listenin altına iner, pencere hem dar hem alçaksa l
 
 ![belfry-agents penceresi, koyu renkler, uydurma verilerle](docs/ekran-koyu.png)
 
-**Küçük pencere.** `M` ile açılan küçük pencere kaç ajanın çalıştığını ve beklediğini, bekleyenlerin adını ve belleği gösterir. Büyük pencere kapatılsa da açık kalır ve onu yeniden açabilir. macOS'ta diğer pencerelerin üstünde açılır, Linux'ta yalnızca programın kendi büyük penceresinin üstünde kalır.
+**Küçük pencere.** `M` ile açılan küçük pencere kaç ajanın çalıştığını ve beklediğini, bekleyenlerin adını ve belleği gösterir. Büyük pencere kapatılsa da açık kalır ve onu yeniden açabilir. macOS'ta diğer pencerelerin üstünde açılır, Linux'ta yalnızca programın kendi büyük penceresinin üstünde kalır. Windows'ta bu davranış denenmedi.
 
 | Tuş | Penceredeki işi |
 | --- | --- |
@@ -107,11 +123,11 @@ Dar pencerede ayrıntılar listenin altına iner, pencere hem dar hem alçaksa l
 | `Cmd+W` | Etkin pencereyi kapatır. Son pencere kapanınca program biter. |
 | `Cmd+Q` | Çıkar |
 
-Linux'ta `Cmd` yerine `Ctrl` kullanılır.
+Linux ve Windows'ta `Cmd` yerine `Ctrl` kullanılır.
 
 ## Ayarlar
 
-Ayar dosyası isteğe bağlıdır, program onu yalnızca okur: `$XDG_CONFIG_HOME/belfry-agents/settings.json`, yoksa `~/.config/belfry-agents/settings.json` (macOS'ta da). Bütün alanlar isteğe bağlıdır. Yanlış yazılmış bir alan sessizce atlanmaz: komutlar hatayı söyleyip durur, pencere hatayı üstte gösterir ve ayarları kullanmadan açılır.
+Ayar dosyası isteğe bağlıdır, program onu yalnızca okur: `$XDG_CONFIG_HOME/belfry-agents/settings.json`, yoksa `~/.config/belfry-agents/settings.json` (macOS'ta da, Windows'ta `%USERPROFILE%\.config\belfry-agents\settings.json`). Bütün alanlar isteğe bağlıdır. Yanlış yazılmış bir alan sessizce atlanmaz: komutlar hatayı söyleyip durur, pencere hatayı üstte gösterir ve ayarları kullanmadan açılır.
 
 ```json
 {
@@ -128,7 +144,7 @@ Ayar dosyası isteğe bağlıdır, program onu yalnızca okur: `$XDG_CONFIG_HOME
 
 ## Nasıl çalışır
 
-**Süreçler.** Süreç listesi `sysinfo` ile okunur. `claude` veya `codex` adıyla başlatılan programlar ve `node` ile çalışan sürümleri listelenir. Kabuk sarmalayıcıları ve başlatıcılar ayrı satır olmaz, başlattıkları ajanın satırına eklenir. Komut satırında istem metni bulunabileceği için argümanlar yalnızca programı tanımakta kullanılır, ekrana yazılmaz.
+**Süreçler.** Süreç listesi `sysinfo` ile okunur. `claude` veya `codex` adıyla başlatılan programlar ve `node` ile çalışan sürümleri listelenir. Kabuk sarmalayıcıları ve başlatıcılar ayrı satır olmaz, başlattıkları ajanın satırına eklenir. Windows'ta `.exe` uzantısı ada katılmaz ve aynı adı (`claude.exe`) taşıyan Claude masaüstü uygulaması kurulduğu klasörden tanınıp listelenmez. Komut satırında istem metni bulunabileceği için argümanlar yalnızca programı tanımakta kullanılır, ekrana yazılmaz.
 
 **Bellek ve CPU.** Her satır, alt süreçlerin tamamını da içerir. CPU'da yüzde 100 bir tam çekirdektir. Bir ajan başka bir ajanın içinde çalışıyorsa ikisinin de satırı vardır, ama toplamda her süreç bir kez sayılır.
 
@@ -161,7 +177,10 @@ Zaman çizgisinde, yanıt sürerken 5 dakikaya kadar olan aralar çalışma say�
 ## Sınırlar
 
 - **macOS'ta denenenler** (macOS 27.3, Apple M4): Bütün komut satırı kipleri, canlı ekran ve pencere. Süreç listesi, alt süreçlerle birlikte bellek ve çalışma süresi `ps` ile, klasörler `lsof` ile karşılaştırıldı. Yazılmakta olan, bozuk, okunamayan ve 280 MB'lık oturum dosyaları, 3000 dosya ve 256 açık dosya sınırı uydurma verilerle denendi. Terminalin kapanması, sinyaller ve `nohup` gibi SIGHUP'ın yok sayılması denendi. Pencerede açık ve koyu renkler, Retina ekran, küçük boyutlar, menü çubuğu, `Cmd` kısayolları ve küçük pencere denendi; son pencere kapanınca program da bitti.
-- **macOS'ta denenmeyenler:** Fareyle tıklama ve sürükleme, sistem bildirimleri, klasörü Finder'da gösterme, yolu panoya kopyalama, CSV dosyasının kaydedilmesi (kaydetme penceresinin açıldığı görüldü), tam ekran ve program açıkken sistem temasının değişmesi.
+- **macOS'ta denenmeyenler:** Gerçek bir Intel Mac (Intel sürümü Rosetta ile denendi). Fareyle tıklama ve sürükleme, sistem bildirimleri, klasörü Finder'da gösterme, yolu panoya kopyalama, CSV dosyasının kaydedilmesi (kaydetme penceresinin açıldığı görüldü), tam ekran ve program açıkken sistem temasının değişmesi.
+- **Windows'ta** testler GitHub'ın Windows Server 2022 makinesinde uydurma ajanlarla koşar. Pencere orada ekran kartı olmadan açılıp ekran görüntüsüne bakıldı. Programı orada elle kullanan olmadı; gerçek Claude Code veya Codex ile, bildirimlerle ve masaüstü uygulamasıyla birlikte denenmedi.
+- Windows'ta npm'in kurduğu `claude.cmd` ve `codex.cmd` dosyalarını çalıştıran `cmd.exe` süreci ajanın belleğine katılmaz. Yönetici olarak başlatılan bir ajan, yönetici olmayan belfry-agents'a görünmeyebilir.
+- Windows'ta terminalden açılan pencere, o terminal kapatılırsa kapanır.
 - **Gerçek Codex ile denenmedi.** Codex okuyucusu, herkese açık anlatımlardaki biçime göre yazıldı ve uydurma dosyalarla test edildi. Claude Code tarafı gerçek süreçlerle denendi.
 - Oturum dosyalarının ve süreç kaydının biçimi belgelenmemiştir. Biçim değişirse değerler `unknown` olabilir veya tanınmayan satırlar yüzünden eksik kalabilir.
 - `by folder` yanılabilir: aynı klasörde kısa süre önce kapanmış başka bir oturumun dosyası tek adaysa o gösterilir.

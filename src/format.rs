@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::path::Path;
+use std::path::{MAIN_SEPARATOR, Path, is_separator};
 use std::time::{Duration, SystemTime};
 
 pub const UNKNOWN: &str = "unknown";
@@ -49,7 +49,12 @@ pub fn time_ago(time: SystemTime, now: SystemTime) -> String {
 
 /// The name of the folder itself.
 pub fn last_part(folder: &str) -> &str {
-    folder.trim_end_matches('/').rsplit('/').next().filter(|name| !name.is_empty()).unwrap_or(folder)
+    folder
+        .trim_end_matches(is_separator)
+        .rsplit(is_separator)
+        .next()
+        .filter(|name| !name.is_empty())
+        .unwrap_or(folder)
 }
 
 /// Shortens the home folder to `~` and hides characters that could control the terminal.
@@ -57,7 +62,7 @@ pub fn folder(path: &Path, home: Option<&Path>) -> String {
     let below_home = home.and_then(|home| path.strip_prefix(home).ok());
     let text = match below_home {
         Some(rest) if rest.as_os_str().is_empty() => "~".to_owned(),
-        Some(rest) => format!("~/{}", rest.display()),
+        Some(rest) => format!("~{MAIN_SEPARATOR}{}", rest.display()),
         None => path.display().to_string(),
     };
     text.chars().map(|character| if character.is_control() { '?' } else { character }).collect()

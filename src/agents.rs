@@ -10,6 +10,9 @@ use std::time::Duration;
 
 const SHELLS: [&str; 4] = ["sh", "bash", "zsh", "dash"];
 const JAVASCRIPT_RUNTIMES: [&str; 2] = ["node", "bun"];
+/// Parts of the path of the Claude desktop application on Windows. There it is called `claude.exe`
+/// like Claude Code.
+const DESKTOP_FOLDERS: [&str; 2] = ["AnthropicClaude", "Claude_"];
 const CLAUDE_PACKAGE_SCRIPT: &str = "claude-code/cli.js";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -84,8 +87,11 @@ impl Agent {
 }
 
 pub fn identify(command: &CommandLine) -> Option<Program> {
-    let executable_name = command.executable.and_then(Path::file_name);
-    let called_as = command.arguments.first().and_then(|argument| Path::new(argument).file_name());
+    if cfg!(windows) && command.executable.is_some_and(is_desktop_application) {
+        return None;
+    }
+    let executable_name = command.executable.and_then(program_name);
+    let called_as = command.arguments.first().and_then(|argument| program_name(Path::new(argument)));
     let runs_in = |programs: &[&str]| {
         [executable_name, called_as]
             .into_iter()
@@ -111,8 +117,21 @@ pub fn identify(command: &CommandLine) -> Option<Program> {
 fn tool_by_name(name: &OsStr, executable_name: Option<&OsStr>, called_as: Option<&OsStr>) -> Option<Tool> {
     match called_as {
         Some(called_as) => tool_named(called_as),
-        None => tool_named(name).or_else(|| tool_named(executable_name?)),
+        None => program_name(Path::new(name))
+            .and_then(tool_named)
+            .or_else(|| executable_name.and_then(tool_named)),
     }
+}
+
+/// The name of a program without its folder, and on Windows without `.exe`.
+fn program_name(path: &Path) -> Option<&OsStr> {
+    let is_exe = path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("exe"));
+    if cfg!(windows) && is_exe { path.file_stem() } else { path.file_name() }
+}
+
+fn is_desktop_application(executable: &Path) -> bool {
+    let folders = executable.components().map(|component| component.as_os_str().to_string_lossy());
+    folders.into_iter().any(|folder| DESKTOP_FOLDERS.iter().any(|start| folder.starts_with(start)))
 }
 
 /// The script file, or `None` when a flag says that the code itself is on the command line.
@@ -208,10 +227,13 @@ struct ProcessTree<'a> {
 
 impl<'a> ProcessTree<'a> {
     fn new(processes: &'a [ProcessInfo]) -> Self {
-        let by_pid = processes.iter().map(|process| (process.pid, process)).collect();
+        let by_pid: HashMap<u32, &ProcessInfo> =
+            processes.iter().map(|process| (process.pid, process)).collect();
         let mut children: HashMap<u32, Vec<&ProcessInfo>> = HashMap::new();
         for process in processes {
-            if let Some(parent) = process.parent {
+            if let Some(parent) = process.parent
+                && !is_reused(parent, process, &by_pid)
+            {
                 children.entry(parent).or_default().push(process);
             }
         }
@@ -247,7 +269,8 @@ impl<'a> ProcessTree<'a> {
 
     fn launcher_of(&self, process: &ProcessInfo) -> Option<&'a ProcessInfo> {
         let parent = *self.by_pid.get(&process.parent?)?;
-        launches(parent, process).then_some(parent)
+        let is_parent = !is_reused(parent.pid, process, &self.by_pid);
+        (is_parent && launches(parent, process)).then_some(parent)
     }
 
     /// The process itself, its children that are wanted, their children and so on.
@@ -266,6 +289,11 @@ impl<'a> ProcessTree<'a> {
         }
         members
     }
+}
+
+/// Windows keeps naming a parent that has ended, and may give its ID to a later process.
+fn is_reused(parent: u32, child: &ProcessInfo, by_pid: &HashMap<u32, &ProcessInfo>) -> bool {
+    cfg!(windows) && by_pid.get(&parent).is_some_and(|parent| parent.started_at > child.started_at)
 }
 
 fn launches(parent: &ProcessInfo, child: &ProcessInfo) -> bool {

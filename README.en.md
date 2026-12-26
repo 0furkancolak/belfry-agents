@@ -10,10 +10,26 @@ Shows the Claude Code and Codex processes that are running on your computer: whi
 
 ## Install
 
-Packages are on the [Releases](https://github.com/0furkancolak/belfry-agents/releases) page once a version is published.
+**macOS**, with [Homebrew](https://brew.sh). The package runs on Apple Silicon and Intel:
 
-- **macOS 13 or newer, Apple Silicon.** Move `belfry-agents.app` to Applications and open it. The same package has a `belfry-agents` program for the terminal. If Apple has not notarized the package, macOS blocks the first start; allow it under System Settings → Privacy & Security.
+```sh
+brew install --cask 0furkancolak/tap/belfry-agents
+```
+
+The package for **Linux** is on the Releases page.
+
+**Windows**, with [Scoop](https://scoop.sh):
+
+```powershell
+scoop bucket add 0furkancolak https://github.com/0furkancolak/scoop-bucket
+scoop install belfry-agents
+```
+
+The packages can also be downloaded by hand from the [Releases](https://github.com/0furkancolak/belfry-agents/releases) page.
+
+- **macOS 13 or newer, Apple Silicon and Intel.** Move `belfry-agents.app` to Applications and open it. The same package has a `belfry-agents` program for the terminal. The package is signed and approved by Apple.
 - **Linux, x86_64.** The packaged program needs `libxkbcommon-x11-0`, and `libvulkan1 mesa-vulkan-drivers` for the window. `belfry-agents.desktop` and `belfry-agents.svg` add it to the application menu.
+- **Windows, x86_64.** Copy `belfry-agents.exe` from the package to a folder on your `PATH`. `belfry-agents --gui` opens the window. The package is not signed, so Windows warns when a copy downloaded by hand is opened.
 - **From source.** Rust 1.95 or newer; the window was tried with Rust 1.101. On Debian and Ubuntu the window also needs `libfontconfig1-dev libxkbcommon-x11-dev libwayland-dev`.
 
   ```sh
@@ -34,7 +50,7 @@ belfry-agents --gui          # open the window
 belfry-agents --help         # every option and key
 ```
 
-Prices for a cost estimate and alert limits go into the optional file `~/.config/belfry-agents/settings.json`:
+Prices for a cost estimate and alert limits go into the optional file `~/.config/belfry-agents/settings.json`, on Windows `%USERPROFILE%\.config\belfry-agents\settings.json`:
 
 ```json
 {
@@ -48,7 +64,9 @@ The program has no built-in prices. The numbers above are invented.
 
 ## Limits
 
-- The terminal commands, the live view and the window were tried on macOS 27.3 (Apple M4). Mouse clicks, notifications, showing a folder in Finder, copying a path and saving a CSV file from the window were not tried there. The current window has not been run on Linux yet.
+- The terminal commands, the live view and the window were tried on macOS 27.3 (Apple M4). Mouse clicks, notifications, showing a folder in Finder, copying a path and saving a CSV file from the window were not tried there. The Intel version was tried with Rosetta and not on a real Intel Mac. The current window has not been run on Linux yet.
+- On Windows the tests run with invented agents on a Windows Server 2022 machine of GitHub. The window was opened there without a graphics card and a picture of it was checked, but nobody has used the program by hand, with real sessions or together with the desktop applications.
+- On Windows the small `cmd.exe` process that runs `claude.cmd` or `codex.cmd` from npm is not counted, an agent that was started as administrator may be missing unless belfry-agents runs as administrator too, and a window that was started from a terminal closes together with that terminal.
 - It has not been tried with real Codex sessions.
 - Working and waiting are guesses from the times in the session files and from CPU use.
 - The format of the session files is not documented by their makers and can change. Values that are not known are shown as `unknown`.

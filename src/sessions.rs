@@ -3,6 +3,7 @@
 pub mod activity;
 mod claude;
 mod codex;
+mod file_identity;
 mod files;
 mod ledger;
 mod log;

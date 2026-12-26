@@ -1,13 +1,15 @@
 //! Picks the fonts of the window.
 
-#[cfg(target_os = "macos")]
+#[cfg(not(target_os = "linux"))]
 const TEXT: [&str; 1] = [SYSTEM_FONT];
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
 const TEXT: [&str; 4] = ["Inter", "Noto Sans", "Cantarell", "DejaVu Sans"];
 
 #[cfg(target_os = "macos")]
 const MONOSPACE: [&str; 1] = ["Menlo"];
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+const MONOSPACE: [&str; 1] = ["Consolas"];
+#[cfg(target_os = "linux")]
 const MONOSPACE: [&str; 3] = ["DejaVu Sans Mono", "Noto Sans Mono", "Liberation Mono"];
 
 /// The library replaces this name with the font of the system.
