@@ -56,7 +56,7 @@ scoop install belfry-agents
 
 **Installers** are on the [page of the latest release](https://github.com/0furkancolak/belfry-agents/releases/latest): `.dmg` for macOS, `setup.exe` for Windows and `.deb` for Debian and Ubuntu (x86_64). A `.tar.gz` for other Linux distributions and `SHA256SUMS` are there as well. The Mac package is signed and approved by Apple. The Windows files are not signed, so Windows warns when you open a copy that you downloaded yourself.
 
-**From source**, with Rust 1.95 or newer (the window was tried with 1.101):
+**From source**, with Rust 1.95 or newer (a current stable Rust for the window):
 
 ```sh
 git clone https://github.com/0furkancolak/belfry-agents
@@ -103,18 +103,15 @@ On Linux and Windows it is `Ctrl` instead of `Cmd`. Prices and alerts go into th
 ## Limits
 
 - The state is a guess. An agent that waits for permission looks like `working` for the first minute, and a long command without CPU use can look like `waiting`.
-- It has not been tried with real Codex sessions. That part was written from public descriptions and tested with invented files.
+- Codex support is beta. It follows the public descriptions of the session files.
 - The format of the session files is not documented and can change. What is not known is shown as `unknown`, and a value ending in `?` belongs to a session that was guessed by its folder.
 - The cost is an estimate. Discounts and subscriptions are not considered.
-- On Windows the tests run with invented agents on a Windows Server 2022 machine of GitHub. Nobody has used it there by hand or with real sessions.
-- The present window has not been run on Linux yet.
-- On macOS it was tried on an Apple M4 with macOS 27.3. The Intel half of the Mac package was only started with Rosetta, never used on a real Intel Mac. Mouse clicks, notifications and saving a CSV file from the window are untried.
 
 The [full list](docs/usage.md#limits) is in the reference. This is an independent project, not affiliated with Anthropic or OpenAI. Claude is a product of Anthropic, and Codex is a product of OpenAI.
 
 ## Documentation
 
-- [Full reference](docs/usage.md): every option and key, how it works, how it was checked, all limits
+- [Full reference](docs/usage.md): every option and key, how it works and all limits
 - [Changelog](CHANGELOG.md)
 - `belfry-agents --help` shows the options in the terminal
 

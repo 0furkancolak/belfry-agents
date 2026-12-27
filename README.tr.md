@@ -56,7 +56,7 @@ scoop install belfry-agents
 
 **Kurulum dosyaları** [son sürümün sayfasındadır](https://github.com/0furkancolak/belfry-agents/releases/latest): macOS için `.dmg`, Windows için `setup.exe`, Debian ve Ubuntu için `.deb` (x86_64). Diğer Linux dağıtımları için `.tar.gz` ve `SHA256SUMS` da aynı sayfadadır. Mac paketi imzalıdır ve Apple onaylıdır. Windows dosyaları imzasızdır, bu yüzden elle indirdiğiniz kopyayı açarken Windows uyarı gösterir.
 
-**Kaynaktan** kurmak için Rust 1.95 veya üstü gerekir (pencere 1.101 ile denendi):
+**Kaynaktan** kurmak için Rust 1.95 veya üstü gerekir (pencere için güncel kararlı Rust):
 
 ```sh
 git clone https://github.com/0furkancolak/belfry-agents
@@ -103,18 +103,15 @@ Linux ve Windows'ta `Cmd` yerine `Ctrl` kullanılır. Fiyatlar ve uyarılar iste
 ## Sınırlar
 
 - Durum bir tahmindir. İzin bekleyen bir ajan ilk dakika `working` görünür, işlemci kullanmayan uzun bir komut `waiting` görünebilir.
-- Gerçek Codex oturumlarıyla denenmedi. O bölüm herkese açık anlatımlara göre yazıldı ve uydurma dosyalarla test edildi.
+- Codex desteği beta aşamasındadır. Oturum dosyalarının herkese açık anlatımlarını izler.
 - Oturum dosyalarının biçimi belgelenmemiştir ve değişebilir. Bilinmeyen değer `unknown` olarak görünür, `?` ile biten değer klasöründen tahmin edilmiş bir oturuma aittir.
 - Tutar bir tahmindir. İndirimler ve abonelikler hesaba katılmaz.
-- Windows'ta testler GitHub'ın Windows Server 2022 makinesinde uydurma ajanlarla koşar. Orada elle ya da gerçek oturumlarla kullanan olmadı.
-- Bugünkü pencere Linux'ta henüz çalıştırılmadı.
-- macOS'ta Apple M4 ve macOS 27.3 ile denendi. Mac paketinin Intel bölümü yalnızca Rosetta ile açılıp sürümüne bakılarak denendi, gerçek bir Intel Mac'te kullanılmadı. Fareyle tıklama, bildirimler ve pencereden CSV kaydetme denenmedi.
 
 [Listenin tamamı](docs/usage.tr.md#sınırlar) ayrıntılı başvurudadır. Bu proje bağımsızdır, Anthropic veya OpenAI ile bağlantısı yoktur. Claude, Anthropic'in ürünüdür. Codex, OpenAI'ın ürünüdür.
 
 ## Belgeler
 
-- [Ayrıntılı başvuru](docs/usage.tr.md): bütün seçenekler ve tuşlar, nasıl çalıştığı, nasıl denendiği, sınırların tamamı
+- [Ayrıntılı başvuru](docs/usage.tr.md): bütün seçenekler ve tuşlar, nasıl çalıştığı, sınırların tamamı
 - [Değişiklikler](CHANGELOG.md)
 - `belfry-agents --help` seçenekleri terminalde gösterir (İngilizce)
 

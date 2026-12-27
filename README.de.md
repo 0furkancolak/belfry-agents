@@ -56,7 +56,7 @@ scoop install belfry-agents
 
 **Installationsdateien** finden Sie auf der [Seite der neuesten Version](https://github.com/0furkancolak/belfry-agents/releases/latest): `.dmg` für macOS, `setup.exe` für Windows und `.deb` für Debian und Ubuntu (x86_64). Dort liegen auch ein `.tar.gz` für andere Linux-Distributionen und `SHA256SUMS`. Das Mac-Paket ist signiert und von Apple freigegeben. Die Windows-Dateien sind nicht signiert, deshalb warnt Windows beim Öffnen einer selbst heruntergeladenen Kopie.
 
-**Aus dem Quellcode** mit Rust 1.95 oder neuer (das Fenster wurde mit 1.101 getestet):
+**Aus dem Quellcode** mit Rust 1.95 oder neuer (für das Fenster ein aktuelles stabiles Rust):
 
 ```sh
 git clone https://github.com/0furkancolak/belfry-agents
@@ -103,18 +103,15 @@ Unter Linux und Windows gilt `Ctrl` statt `Cmd`. Preise und Warnungen stehen in 
 ## Grenzen
 
 - Der Zustand ist eine Schätzung. Ein Agent, der auf eine Erlaubnis wartet, erscheint in der ersten Minute als `working`, ein langer Befehl ohne CPU-Last möglicherweise als `waiting`.
-- Mit echten Codex-Sitzungen wurde es nicht getestet. Dieser Teil entstand nach öffentlichen Beschreibungen und wurde mit erfundenen Dateien geprüft.
+- Die Unterstützung für Codex ist Beta. Sie folgt den öffentlichen Beschreibungen der Sitzungsdateien.
 - Das Format der Sitzungsdateien ist nicht dokumentiert und kann sich ändern. Unbekanntes erscheint als `unknown`, und ein Wert mit `?` am Ende gehört zu einer Sitzung, die anhand ihres Ordners erraten wurde.
 - Die Kosten sind eine Schätzung. Rabatte und Abonnements bleiben unberücksichtigt.
-- Unter Windows laufen die Tests mit erfundenen Agenten auf einem Windows Server 2022 von GitHub. Von Hand oder mit echten Sitzungen hat es dort noch niemand benutzt.
-- Das heutige Fenster lief noch nicht unter Linux.
-- Unter macOS wurde es auf einem Apple M4 mit macOS 27.3 getestet. Der Intel-Teil des Mac-Pakets wurde nur mit Rosetta gestartet, nie auf einem echten Intel-Mac benutzt. Mausklicks, Benachrichtigungen und das Speichern einer CSV-Datei aus dem Fenster sind ungetestet.
 
 Die [vollständige Liste](docs/usage.md#limits) steht in der englischen Referenz. Dies ist ein unabhängiges Projekt ohne Verbindung zu Anthropic oder OpenAI. Claude ist ein Produkt von Anthropic, Codex ein Produkt von OpenAI.
 
 ## Dokumentation
 
-- [Vollständige Referenz](docs/usage.md) (auf Englisch): alle Optionen und Tasten, Funktionsweise, Tests und sämtliche Grenzen
+- [Vollständige Referenz](docs/usage.md) (auf Englisch): alle Optionen und Tasten, Funktionsweise und sämtliche Grenzen
 - [Änderungen](CHANGELOG.md)
 - `belfry-agents --help` zeigt die Optionen im Terminal (auf Englisch)
 

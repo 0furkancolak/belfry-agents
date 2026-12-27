@@ -80,7 +80,7 @@ Dar pencerede ayrıntılar listenin altına iner, pencere hem dar hem alçaksa l
 
 ![Belfry Agents penceresi, koyu renkler, uydurma verilerle](ekran-koyu.png)
 
-**Küçük pencere.** `M` ile açılan küçük pencere kaç ajanın çalıştığını ve beklediğini, bekleyenlerin adını ve belleği gösterir. Büyük pencere kapatılsa da açık kalır ve onu yeniden açabilir. macOS'ta diğer pencerelerin üstünde açılır, Linux'ta yalnızca programın kendi büyük penceresinin üstünde kalır. Windows'ta bu davranış denenmedi.
+**Küçük pencere.** `M` ile açılan küçük pencere kaç ajanın çalıştığını ve beklediğini, bekleyenlerin adını ve belleği gösterir. Büyük pencere kapatılsa da açık kalır ve onu yeniden açabilir. macOS'ta diğer pencerelerin üstünde açılır, Linux'ta yalnızca programın kendi büyük penceresinin üstünde kalır.
 
 | Tuş | Penceredeki işi |
 | --- | --- |
@@ -154,24 +154,20 @@ Zaman çizgisinde, yanıt sürerken 5 dakikaya kadar olan aralar çalışma say�
 
 ## Sınırlar
 
-- **macOS'ta denenenler** (macOS 27.3, Apple M4): Bütün komut satırı kipleri, canlı ekran ve pencere. Süreç listesi, alt süreçlerle birlikte bellek ve çalışma süresi `ps` ile, klasörler `lsof` ile karşılaştırıldı. Yazılmakta olan, bozuk, okunamayan ve 280 MB'lık oturum dosyaları, 3000 dosya ve 256 açık dosya sınırı uydurma verilerle denendi. Terminalin kapanması, sinyaller ve `nohup` gibi SIGHUP'ın yok sayılması denendi. Pencerede açık ve koyu renkler, Retina ekran, küçük boyutlar, menü çubuğu, `Cmd` kısayolları ve küçük pencere denendi. Son pencere kapanınca program da bitti.
-- **macOS'ta denenmeyenler:** Gerçek bir Intel Mac (paketin Intel bölümü yalnızca Rosetta ile açılıp sürümüne bakıldı). Fareyle tıklama ve sürükleme, sistem bildirimleri, klasörü Finder'da gösterme, yolu panoya kopyalama, CSV dosyasının kaydedilmesi (kaydetme penceresinin açıldığı görüldü), tam ekran ve program açıkken sistem temasının değişmesi.
-- **Windows'ta** testler GitHub'ın Windows Server 2022 makinesinde uydurma ajanlarla koşar. Pencere orada ekran kartı olmadan açılıp ekran görüntüsüne bakıldı. Programı orada elle kullanan olmadı. Gerçek Claude Code veya Codex ile, bildirimlerle ve masaüstü uygulamasıyla birlikte denenmedi.
 - Windows'ta npm'in kurduğu `claude.cmd` ve `codex.cmd` dosyalarını çalıştıran `cmd.exe` süreci ajanın belleğine katılmaz. Yönetici olarak başlatılan bir ajan, yönetici olmayan belfry-agents'a görünmeyebilir.
 - Windows'ta terminalden açılan pencere, o terminal kapatılırsa kapanır.
-- **Gerçek Codex ile denenmedi.** Codex okuyucusu, herkese açık anlatımlardaki biçime göre yazıldı ve uydurma dosyalarla test edildi. Claude Code tarafı gerçek süreçlerle denendi.
+- Codex desteği beta aşamasındadır. Oturum dosyalarının herkese açık anlatımlarını izler.
 - Oturum dosyalarının ve süreç kaydının biçimi belgelenmemiştir. Biçim değişirse değerler `unknown` olabilir veya tanınmayan satırlar yüzünden eksik kalabilir.
 - `by folder` yanılabilir: aynı klasörde kısa süre önce kapanmış başka bir oturumun dosyası tek adaysa o gösterilir.
 - Codex'te süreç kaydı kullanılmadığı için aynı klasörde birden fazla Codex süreci veya etkin dosya varsa sonuç `unknown` olur. Codex'in alt ajanları da ayrı dosya yazabildiği için buna yol açabilir.
 - Codex'in alt ajanlarının payı ayrılamaz, bu yüzden `SUBAGENTS` Codex'te `unknown` olur. Codex'in sıkıştırılmış (`.jsonl.zst`) dosyaları sayılmaz.
-- Durum bir tahmindir. İzin bekleyen bir ajan ilk bir dakika `working` görünür. Uzun süren ama CPU kullanmayan bir komut `waiting` görünebilir. Codex durumu yalnızca uydurma dosyalarla denendi.
+- Durum bir tahmindir. İzin bekleyen bir ajan ilk bir dakika `working` görünür. Uzun süren ama CPU kullanmayan bir komut `waiting` görünebilir.
 - Tutar bir tahmindir. Önbelleğe yazılan girdi, girdi fiyatıyla hesaplanır. İndirimler ve abonelikler hesaba katılmaz.
 - Eski oturum dosyaları silinmişse 7 günlük özette o kullanım eksik kalır. Çok sayıda dosya varsa ilk hesap zaman alır. Codex'te dallanan oturumlar aynı kullanımı iki dosyada taşıyorsa iki kez sayılabilir.
 - Terminal ekranında zaman çizgisi, tutar ve model yoktur. Bunlar pencerede, `--csv` ve `--json` çıktısındadır (tutar JSON'da yoktur).
-- Sistem bildirimleri, klasörü dosya yöneticisinde gösterme ve CSV kaydetme penceresi Linux'ta da denenmedi, çünkü deneme ortamında masaüstü hizmetleri yoktu. macOS bildirimleri yalnızca uygulama paketinden (`.app`) kabul ettiği için `cargo` ile kurulan programda görünmeyebilir. Dosya penceresi açılamazsa program `--csv` seçeneğini önerir.
+- macOS bildirimleri yalnızca uygulama paketinden (`.app`) kabul ettiği için `cargo` ile kurulan programda görünmeyebilir. Dosya penceresi açılamazsa program `--csv` seçeneğini önerir.
 - Arama alanında imleç kelime kelime ilerletilemez, geri alma yoktur.
 - Penceredeki CPU ve bellek geçmişi program açıkken birikir, kaydedilmez.
-- Pencerenin eski görünümü Linux'ta X11 ile (Xvfb) denendi. Bugünkü görünüm ve ekran sunucusuna ulaşılamadığında verilen hata iletisi Linux'ta henüz çalıştırılmadı. Hata iletisinin testleri CI'da çalışır. Wayland'da ve gerçek ekran kartıyla denenmedi.
 - Token sayıları oturum dosyasının tamamına aittir. Sürdürülen bir oturumda sürecin başlamasından önceki kullanım da görünür.
 - `CLAUDE_CONFIG_DIR` ve `CODEX_HOME`, izlenen sürecin değil bu programın ortamından okunur. Çift tıklamayla açılan program, kabuk ayarlarınızdaki değerleri görmez ve varsayılan klasörlere bakar.
 - Bellek, süreçlerin RSS değerlerinin toplamıdır. Ortak kullanılan sayfalar birden fazla sayılabilir.

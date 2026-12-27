@@ -80,7 +80,7 @@ In a narrow window the details move below the list, and in one that is narrow an
 
 ![The Belfry Agents window in dark colours, with invented data](ekran-koyu.png)
 
-**Small window.** `M` opens a small window with the number of working and waiting agents, the names of those that wait, and the memory. It stays open when the large window is closed and can open it again. On macOS it opens above other windows. On Linux it only stays above the large window of the program itself. On Windows this behaviour is untried.
+**Small window.** `M` opens a small window with the number of working and waiting agents, the names of those that wait, and the memory. It stays open when the large window is closed and can open it again. On macOS it opens above other windows. On Linux it only stays above the large window of the program itself.
 
 | Key | In the window |
 | --- | --- |
@@ -154,24 +154,20 @@ On the time line, gaps of up to 5 minutes during an answer count as work.
 
 ## Limits
 
-- **Tried on macOS** (macOS 27.3, Apple M4): all modes of the command line, the live screen and the window. The list of processes, the memory with child processes and the running time were compared with `ps`, the folders with `lsof`. Session files that are being written, damaged, unreadable or 280 MB large, 3000 files, and a limit of 256 open files were tried with invented data. Closing the terminal, signals, and ignoring SIGHUP as `nohup` does were tried. In the window, light and dark colours, a Retina display, small sizes, the menu bar, the `Cmd` shortcuts and the small window were tried. The program ended with its last window.
-- **Untried on macOS:** a real Intel Mac (the Intel half of the package was only started with Rosetta), clicking and dragging with the mouse, system notifications, showing a folder in Finder, copying a path, saving the CSV file (the dialog was seen to open), full screen, and a change of the system theme while the program is open.
-- **On Windows** the tests run with invented agents on a Windows Server 2022 machine of GitHub. The window was opened there without a graphics card and a picture of it was checked. Nobody has used the program there by hand. It is untried with real Claude Code or Codex, with notifications and together with the desktop application.
 - On Windows the `cmd.exe` process that runs `claude.cmd` or `codex.cmd` from npm is not added to the memory of the agent. An agent that was started as administrator may be invisible to a belfry-agents that was not.
 - On Windows a window that was started from a terminal closes together with that terminal.
-- **It has not been tried with real Codex.** The reader for Codex follows the format in public descriptions and was tested with invented files. The part for Claude Code was tried with real processes.
+- Codex support is beta. It follows the public descriptions of the session files.
 - The format of the session files and of the process record is not documented. If it changes, values can become `unknown`, or be too low because of lines that are not recognised.
 - `by folder` can be wrong: if the file of another session that closed shortly before in the same folder is the only candidate, that one is shown.
 - Codex has no process record that could be used, so several Codex processes or active files in one folder give `unknown`. Subagents of Codex can write files of their own and cause this too.
 - The share of Codex subagents cannot be separated, so `SUBAGENTS` is `unknown` for Codex. Compressed files of Codex (`.jsonl.zst`) are not counted.
-- The state is a guess. An agent that waits for a permission appears as `working` for the first minute, and a long command that uses no CPU can appear as `waiting`. The state of Codex was tried only with invented files.
+- The state is a guess. An agent that waits for a permission appears as `working` for the first minute, and a long command that uses no CPU can appear as `waiting`.
 - The amount is an estimate. Input that is written to the cache is calculated at the price of input. Discounts and subscriptions are not considered.
 - If old session files were deleted, their use is missing from the 7 day summary. With many files the first calculation takes time. If branched sessions of Codex carry the same use in two files, it can count twice.
 - The terminal screen has no time line, amounts or models. These are in the window and in the output of `--csv` and `--json` (JSON has no amounts).
-- System notifications, showing a folder in the file manager and the dialog for saving CSV are untried on Linux too, because the test environment had no desktop services. macOS accepts notifications only from an application bundle (`.app`), so they may not appear in a program that was installed with `cargo`. If the file dialog cannot open, the program suggests the option `--csv`.
+- macOS accepts notifications only from an application bundle (`.app`), so they may not appear in a program that was installed with `cargo`. If the file dialog cannot open, the program suggests the option `--csv`.
 - In the search field the cursor cannot move word by word, and there is no undo.
 - The history of CPU and memory in the window builds up while the program is open and is not saved.
-- The earlier look of the window was tried on Linux with X11 (Xvfb). The present look, and the message when no display can be reached, have not been run on Linux yet. The tests of that message run in CI. Wayland and a real graphics card are untried.
 - Token counts belong to the whole session file. In a session that was resumed, use from before the start of the process is visible too.
 - `CLAUDE_CONFIG_DIR` and `CODEX_HOME` are read from the environment of this program and not from that of the observed process. A program that was opened with a double click does not see the values in your shell settings and looks in the default folders.
 - Memory is the sum of the RSS values of the processes. Shared pages can count more than once.
