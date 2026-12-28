@@ -38,6 +38,7 @@ Belfry Agents bilgisayarınızdaki bütün Claude Code ve Codex süreçlerini du
 - **Klasöre göre.** Aynı projede açık olan ajanlar tek satırda toplanabilir.
 - **Uyarılar.** Bellek için uyarır, isterseniz uzun sessizlik ve yüksek token sayısı için de uyarır.
 - **Terminal, pencere ve betikler.** Canlı görünüm, küçük eşi de olan bir pencere, JSON ve CSV çıktısı vardır.
+- **Güncelleme.** Yeni sürüm çıkınca pencere haber verir, tıkladığınızda indirip kurar. Linux'ta indirme sayfasını açar. GitHub'a günde bir bakar, bunu menüden kapatabilirsiniz.
 
 ## Kurulum
 

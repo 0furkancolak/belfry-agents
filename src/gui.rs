@@ -15,6 +15,7 @@ mod state;
 mod theme;
 mod timeline;
 mod totals;
+mod update_bar;
 mod view;
 
 use std::fmt::Display;
@@ -149,14 +150,16 @@ fn fail(error: &impl Display) -> ! {
 fn set_menus(cx: &mut App) {
     let item = |entry: MenuEntry| MenuItem::Action {
         name: entry.label.into(),
-        action: entry.binding.action().boxed_clone(),
+        action: entry.action,
         os_action: None,
         checked: false,
         disabled: false,
     };
     let close = MenuItem::action("Close window", CloseWindow);
     cx.set_menus([
-        Menu::new(APPLICATION_NAME).items([MenuItem::action("Quit belfry-agents", Quit)]),
+        Menu::new(APPLICATION_NAME).items(
+            keys::update_menu().into_iter().map(item).chain([MenuItem::action("Quit belfry-agents", Quit)]),
+        ),
         Menu::new("File").items(keys::file_menu().into_iter().map(item).chain([close])),
         Menu::new("View").items(keys::view_menu().into_iter().map(item)),
     ]);

@@ -4,7 +4,7 @@ use gpui::{Action, Context, Div, Role, Stateful, div, prelude::*, px};
 
 use super::widgets::{BAR_HEIGHT, ROW_HEIGHT, key_label, popover};
 use super::{Look, MonitorView};
-use crate::gui::keys::{MenuEntry, file_menu, shortcut_label, view_menu};
+use crate::gui::keys::{MenuEntry, file_menu, shortcut_label, update_menu, view_menu};
 use crate::gui::state::{Grouping, WindowState};
 use crate::gui::theme::Theme;
 use crate::gui::{ChangeTheme, ChangeTimeRange, ShowNextTool, ToggleFolder, ToggleGrouping};
@@ -18,20 +18,24 @@ pub fn render(state: &WindowState, look: &Look, cx: &mut Context<MonitorView>) -
     };
     let files: Vec<_> = file_menu().into_iter().map(&mut row).collect();
     let views: Vec<_> = view_menu().into_iter().map(&mut row).collect();
+    let updates: Vec<_> = update_menu().into_iter().map(&mut row).collect();
+    let line = || div().h(px(1.)).my(px(4.)).bg(theme.border);
     let list = popover(theme)
         .occlude()
         .w(px(320.))
         .p(px(4.))
         .children(files)
-        .child(div().h(px(1.)).my(px(4.)).bg(theme.border))
+        .child(line())
         .children(views)
+        .child(line())
+        .children(updates)
         .on_mouse_down_out(cx.listener(|view, _, _, cx| view.close_menu(cx)));
     div().absolute().top(BAR_HEIGHT).right(px(8.)).child(list)
 }
 
 /// Commands that go through several choices say which one is active.
 fn label(entry: &MenuEntry, state: &WindowState) -> String {
-    let action = entry.binding.action();
+    let action = &entry.action;
     let is = |other: &dyn Action| action.partial_eq(other);
     let on_or_off = |is_on: bool| if is_on { "on" } else { "off" };
     let now = if is(&ShowNextTool) {
@@ -53,7 +57,7 @@ fn label(entry: &MenuEntry, state: &WindowState) -> String {
 fn menu_row(entry: MenuEntry, text: String, theme: &Theme, cx: &mut Context<MonitorView>) -> Stateful<Div> {
     let (hover, focus) = (theme.hover, theme.accent);
     let shortcut = key_label(shortcut_label(entry.shortcut).into(), theme);
-    let action = entry.binding.action().boxed_clone();
+    let action = entry.action;
     div()
         .id(entry.label)
         .role(Role::MenuItem)

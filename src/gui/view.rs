@@ -21,8 +21,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, ClipboardItem, Context, Div, FocusHandle, FontFeatures, Pixels, ScrollHandle, SharedString,
-    SystemNotification, Window, WindowHandle, div, prelude::*, px,
+    AnyElement, ClipboardItem, Context, Div, Entity, FocusHandle, FontFeatures, Pixels, ScrollHandle,
+    SharedString, SystemNotification, Window, WindowHandle, div, prelude::*, px,
 };
 use jiff::tz::TimeZone;
 
@@ -32,6 +32,7 @@ use super::layout::{DetailsPlace, Layout, SummaryStyle, UsagePanel};
 use super::search::SearchText;
 use super::state::{Expansion, Line, WindowState};
 use super::theme::Theme;
+use super::update_bar::{self, UpdateBar};
 use super::{
     APPLICATION_NAME, ChangeTheme, ChangeTimeRange, ClearFilters, CloseWindow, CopyFolder, ExportCsv,
     FocusNext, FocusPrevious, FocusSearch, ReverseOrder, SelectNext, SelectPrevious, ShowFolder,
@@ -97,6 +98,7 @@ pub struct MonitorView {
     /// Shown for a few seconds.
     notice: Option<Notice>,
     notices_shown: usize,
+    updates: Entity<UpdateBar>,
 }
 
 /// What every part of the window needs for drawing.
@@ -108,14 +110,18 @@ struct Look {
 
 impl MonitorView {
     pub fn new(state: WindowState, cx: &mut Context<Self>) -> Self {
+        let fonts = Fonts::choose(&cx.text_system().all_font_names());
+        let focus = cx.focus_handle();
+        let look = update_look(&Theme::new(state.theme, cx.window_appearance(), fonts));
+        let updates = cx.new(|cx| UpdateBar::new(look, focus.clone(), cx));
         Self {
             state,
             monitoring: Monitoring::Running,
             main_window: None,
             mini_window: None,
-            fonts: Fonts::choose(&cx.text_system().all_font_names()),
+            fonts,
             zone: TimeZone::system(),
-            focus: cx.focus_handle(),
+            focus,
             search: SearchText::default(),
             search_focus: cx.focus_handle().tab_stop(true),
             drawn_search: Rc::default(),
@@ -124,6 +130,7 @@ impl MonitorView {
             menu: MenuState::Closed,
             notice: None,
             notices_shown: 0,
+            updates,
         }
     }
 
@@ -410,6 +417,18 @@ fn with_state_shortcuts(window_content: Div, cx: &mut Context<MonitorView>) -> D
     changing::<ChangeTheme>(content, |state| state.theme = state.theme.next(), cx)
 }
 
+/// The colours for the bar about updates.
+fn update_look(theme: &Theme) -> update_bar::Look {
+    update_bar::Look {
+        background: theme.window,
+        border: theme.border,
+        text: theme.text,
+        accent: theme.accent,
+        accent_text: theme.accent_text,
+        hover: theme.hover,
+    }
+}
+
 /// Digits of equal width, so that changing numbers do not move.
 fn equal_digits() -> FontFeatures {
     FontFeatures(Arc::new(vec![("tnum".to_owned(), 1)]))
@@ -433,6 +452,7 @@ fn window_base(look: &Look) -> Div {
 impl Render for MonitorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let look = self.look(window);
+        self.updates.update(cx, |bar, _| bar.set_look(update_look(&look.theme)));
         let toolbar = toolbar::render(self, &look, window, cx);
         let content = self.content(&look, cx);
         let status_bar = status_bar::render(self, &look, cx);
@@ -442,6 +462,7 @@ impl Render for MonitorView {
             .relative()
             .child(toolbar)
             .child(content)
+            .child(self.updates.clone())
             .child(status_bar)
             .children(menu)
     }

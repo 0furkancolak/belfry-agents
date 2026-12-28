@@ -75,6 +75,7 @@ Değerler `--interval=3` biçiminde de yazılabilir. Çıkış kodu başarıda 0
 - **Ayrıntılar:** Seçili ajanın durumu, CPU ve bellek grafikleri, token dağılımı, modelleri ve klasör düğmeleri sağda durur. Araç çubuğundaki düğme veya `Enter` paneli gizler ve gösterir.
 - **Son 7 gün:** Listenin altında gün gün yeni token'lar vardır. Gri kısım Codex'in payıdır.
 - **Menü:** Sağ üstteki üç noktalı düğmede CSV kaydetme, gruplama, küçük pencere ve renk seçimi gibi komutlar bulunur. macOS'ta aynı komutlar menü çubuğundaki File ve View menülerinde de vardır.
+- **Güncelleme:** Pencere açılışta ve sonra günde bir kez GitHub'dan en yeni sürümü sorar. Yeni sürüm varsa altta bir çubuk çıkar. **Download** indirir, **Install and restart** kurup uygulamayı yeniden açar, siz tıklamadan çalışan iş kesilmez. Kurmadan önce macOS'ta geliştirici imzası, Windows'ta sürümün sağlama toplamı denetlenir. Arşivden ya da Scoop ile kurulan kopyalarda ve Linux paketlerinde bunun yerine indirme sayfası açılır. Menüdeki **Turn automatic update checks on or off** günlük bakışı kapatıp açar, **Check for updates** hemen bakar. GitHub'a giden soruda sizinle ya da dosyalarınızla ilgili bilgi yoktur. Terminal güncelleme aramaz.
 
 Dar pencerede ayrıntılar listenin altına iner, pencere hem dar hem alçaksa listenin yerini alır. Yer azaldıkça bazı sütunlar, toplamlar ve 7 günlük özet gizlenir. Gizlenen süzgeçler menüden ve tuşlarla kullanılabilir. Renkler sistemin açık veya koyu temasını izler, menüden elle de seçilebilir. Elle seçilen renk kaydedilmez.
 

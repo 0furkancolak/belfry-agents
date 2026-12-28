@@ -2,6 +2,7 @@
 
 use gpui::{Action, KeyBinding};
 
+use super::update_bar::{CHECKS_LABEL, ChangeUpdateChecks, LOOK_LABEL, LookForUpdate};
 use super::{
     ChangeTheme, ChangeTimeRange, CloseWindow, CopyFolder, ExportCsv, FocusSearch, Quit, ShowFolder,
     ShowNextTool, ToggleDetails, ToggleFolder, ToggleGrouping, ToggleMiniWindow,
@@ -31,9 +32,10 @@ pub const REVEAL_LABEL: &str = if cfg!(target_os = "macos") { "Show in Finder" }
 /// A command as menus show it.
 pub struct MenuEntry {
     pub label: &'static str,
-    /// In the notation of the library.
+    /// In the notation of the library. Empty for commands that are rarely needed.
     pub shortcut: &'static str,
-    pub binding: KeyBinding,
+    pub action: Box<dyn Action>,
+    binding: Option<KeyBinding>,
 }
 
 pub fn file_menu() -> Vec<MenuEntry> {
@@ -57,8 +59,17 @@ pub fn view_menu() -> Vec<MenuEntry> {
     ]
 }
 
+pub fn update_menu() -> Vec<MenuEntry> {
+    vec![without_shortcut(LOOK_LABEL, LookForUpdate), without_shortcut(CHECKS_LABEL, ChangeUpdateChecks)]
+}
+
 fn entry(label: &'static str, shortcut: &'static str, action: impl Action) -> MenuEntry {
-    MenuEntry { label, shortcut, binding: KeyBinding::new(shortcut, action, None) }
+    let boxed = action.boxed_clone();
+    MenuEntry { label, shortcut, action: boxed, binding: Some(KeyBinding::new(shortcut, action, None)) }
+}
+
+fn without_shortcut(label: &'static str, action: impl Action) -> MenuEntry {
+    MenuEntry { label, shortcut: "", action: Box::new(action), binding: None }
 }
 
 /// Everything that works together with the main modifier, whatever has the focus.
@@ -66,11 +77,14 @@ pub fn shortcuts() -> Vec<KeyBinding> {
     let windows =
         [KeyBinding::new(with_main!("q"), Quit, None), KeyBinding::new(with_main!("w"), CloseWindow, None)];
     let entries = file_menu().into_iter().chain(view_menu());
-    entries.map(|entry| entry.binding).chain(windows).collect()
+    entries.filter_map(|entry| entry.binding).chain(windows).collect()
 }
 
 /// How a shortcut is written on this system.
 pub fn shortcut_label(shortcut: &str) -> String {
+    if shortcut.is_empty() {
+        return String::new();
+    }
     let (is_shifted, key) = match shortcut.strip_prefix(with_main!("shift-")) {
         Some(key) => (true, key),
         None => (false, shortcut.trim_start_matches(with_main!(""))),

@@ -38,6 +38,7 @@ Belfry Agents listet alle Prozesse von Claude Code und Codex auf Ihrem Rechner a
 - **Nach Ordner.** Agenten, die im selben Projekt offen sind, passen in eine Zeile.
 - **Warnungen.** Es warnt bei hohem Speicherverbrauch, auf Wunsch auch bei langer Stille und vielen Tokens.
 - **Terminal, Fenster und Skripte.** Eine Live-Ansicht, ein Fenster mit kleinem Begleiter sowie Ausgabe als JSON und CSV.
+- **Aktualisierungen.** Das Fenster meldet eine neue Version und installiert sie, wenn Sie klicken. Unter Linux öffnet es die Download-Seite. Die tägliche Anfrage bei GitHub lässt sich im Menü abschalten.
 
 ## Installation
 

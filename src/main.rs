@@ -22,6 +22,8 @@ mod status;
 mod stop_request;
 mod table;
 mod tui;
+#[cfg(feature = "gui")]
+mod update;
 mod usage_table;
 
 use std::io::{self, IsTerminal, Write};

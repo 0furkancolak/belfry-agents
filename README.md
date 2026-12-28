@@ -38,6 +38,7 @@ Belfry Agents lists every Claude Code and Codex process on your computer with it
 - **By folder.** Agents that are open in the same project can share one line.
 - **Alerts.** It warns about memory, and on request about long silence and high token counts.
 - **Terminal, window and scripts.** A live view, a window with a small companion, and JSON and CSV output.
+- **Updates.** The window tells when a new version is out and installs it when you click. On Linux it opens the download page. The daily look at GitHub can be turned off in the menu.
 
 ## Install
 
