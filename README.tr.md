@@ -103,7 +103,7 @@ Linux ve Windows'ta `Cmd` yerine `Ctrl` kullanılır. Fiyatlar ve uyarılar iste
 ## Sınırlar
 
 - Durum bir tahmindir. İzin bekleyen bir ajan ilk dakika `working` görünür, işlemci kullanmayan uzun bir komut `waiting` görünebilir.
-- Codex desteği beta aşamasındadır. Oturum dosyalarının herkese açık anlatımlarını izler.
+- Codex desteği, oturum dosyalarının herkese açık anlatımlarını izler.
 - Oturum dosyalarının biçimi belgelenmemiştir ve değişebilir. Bilinmeyen değer `unknown` olarak görünür, `?` ile biten değer klasöründen tahmin edilmiş bir oturuma aittir.
 - Tutar bir tahmindir. İndirimler ve abonelikler hesaba katılmaz.
 

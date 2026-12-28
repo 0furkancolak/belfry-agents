@@ -156,7 +156,7 @@ On the time line, gaps of up to 5 minutes during an answer count as work.
 
 - On Windows the `cmd.exe` process that runs `claude.cmd` or `codex.cmd` from npm is not added to the memory of the agent. An agent that was started as administrator may be invisible to a belfry-agents that was not.
 - On Windows a window that was started from a terminal closes together with that terminal.
-- Codex support is beta. It follows the public descriptions of the session files.
+- Codex support follows the public descriptions of the session files.
 - The format of the session files and of the process record is not documented. If it changes, values can become `unknown`, or be too low because of lines that are not recognised.
 - `by folder` can be wrong: if the file of another session that closed shortly before in the same folder is the only candidate, that one is shown.
 - Codex has no process record that could be used, so several Codex processes or active files in one folder give `unknown`. Subagents of Codex can write files of their own and cause this too.

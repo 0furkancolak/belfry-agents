@@ -103,7 +103,7 @@ On Linux and Windows it is `Ctrl` instead of `Cmd`. Prices and alerts go into th
 ## Limits
 
 - The state is a guess. An agent that waits for permission looks like `working` for the first minute, and a long command without CPU use can look like `waiting`.
-- Codex support is beta. It follows the public descriptions of the session files.
+- Codex support follows the public descriptions of the session files.
 - The format of the session files is not documented and can change. What is not known is shown as `unknown`, and a value ending in `?` belongs to a session that was guessed by its folder.
 - The cost is an estimate. Discounts and subscriptions are not considered.
 

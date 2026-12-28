@@ -103,7 +103,7 @@ Unter Linux und Windows gilt `Ctrl` statt `Cmd`. Preise und Warnungen stehen in 
 ## Grenzen
 
 - Der Zustand ist eine Schätzung. Ein Agent, der auf eine Erlaubnis wartet, erscheint in der ersten Minute als `working`, ein langer Befehl ohne CPU-Last möglicherweise als `waiting`.
-- Die Unterstützung für Codex ist Beta. Sie folgt den öffentlichen Beschreibungen der Sitzungsdateien.
+- Die Unterstützung für Codex folgt den öffentlichen Beschreibungen der Sitzungsdateien.
 - Das Format der Sitzungsdateien ist nicht dokumentiert und kann sich ändern. Unbekanntes erscheint als `unknown`, und ein Wert mit `?` am Ende gehört zu einer Sitzung, die anhand ihres Ordners erraten wurde.
 - Die Kosten sind eine Schätzung. Rabatte und Abonnements bleiben unberücksichtigt.
 

@@ -156,7 +156,7 @@ Zaman çizgisinde, yanıt sürerken 5 dakikaya kadar olan aralar çalışma say�
 
 - Windows'ta npm'in kurduğu `claude.cmd` ve `codex.cmd` dosyalarını çalıştıran `cmd.exe` süreci ajanın belleğine katılmaz. Yönetici olarak başlatılan bir ajan, yönetici olmayan belfry-agents'a görünmeyebilir.
 - Windows'ta terminalden açılan pencere, o terminal kapatılırsa kapanır.
-- Codex desteği beta aşamasındadır. Oturum dosyalarının herkese açık anlatımlarını izler.
+- Codex desteği, oturum dosyalarının herkese açık anlatımlarını izler.
 - Oturum dosyalarının ve süreç kaydının biçimi belgelenmemiştir. Biçim değişirse değerler `unknown` olabilir veya tanınmayan satırlar yüzünden eksik kalabilir.
 - `by folder` yanılabilir: aynı klasörde kısa süre önce kapanmış başka bir oturumun dosyası tek adaysa o gösterilir.
 - Codex'te süreç kaydı kullanılmadığı için aynı klasörde birden fazla Codex süreci veya etkin dosya varsa sonuç `unknown` olur. Codex'in alt ajanları da ayrı dosya yazabildiği için buna yol açabilir.
